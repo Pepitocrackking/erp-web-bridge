@@ -3,9 +3,16 @@
 Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo lee `retomar`. Se importa desde `CLAUDE.md`, así que se carga solo tras un `/clear`.
 
 ## Posición
-- **Fase actual:** Fase 9 cerrada (Gate 9 en verde, PR de `phase-9/bcv-rate`). Siguiente: **Fase 10: Precios escalonados y listas de precios** (rama `phase-10/tiered-pricing`). El usuario pidió hacer **todo el backlog v1** (fases 9 a 15 del ROADMAP).
-- **Última tarea completada:** 9.4; Gate 9 completo. Evidencia en `docs/evidence/phase-9.md`.
-- **Estado:** pendiente de empezar la Fase 10.
+- **Fase actual:** **Fase 10: Precios escalonados y listas de precios**, rama `phase-10/tiered-pricing` (creada desde `main`, sin push). Fase 9 cerrada y fusionada (PR #10, CI en verde, 2026-11-27). El usuario pidió hacer **todo el backlog v1** (fases 9 a 15 del ROADMAP).
+- **Última tarea completada:** ninguna de la Fase 10 todavía.
+- **Estado:** lista para empezar la tarea 10.1. Como es la primera tarea de la fase, `next-task` pide la tanda única de dudas al usuario.
+
+### Relevo para la tarea 10.1 (precios)
+- **Ya existen** (Fase 3): `price_lists` (`org_id`, `code`, `name`, `is_default`; una lista por defecto por organización), `product_prices` (PK `product_id, price_list_id`; `price_usd`) y `b2b_customers.price_list_id`. RLS: el personal ve todo, el comprador solo su lista (`..0200_rls.sql`, políticas `product_prices_select`). El seed trae listas (el cliente de demo `C00001` está en «Mayorista», -10 %).
+- **Hoy el precio** lo resuelve `apps/api/src/orders/orders.service.ts` (≈ línea 100: `COALESCE(pp.price_usd, p.price_usd)` con la lista del cliente) y la web lo cotiza en `apps/web/lib/quote-server.ts` y lo lee en `apps/web/lib/catalog.ts`. La conversión a Bs vive solo en `packages/shared-types/src/money.ts`.
+- **Falta:** tabla de tramos por volumen (propuesta `product_price_tiers`: `org_id`, `product_id`, `price_list_id`, `min_quantity`, `price_usd`), motor de precios único en `shared-types` (lista del cliente + tramo por cantidad, con prueba de las dos implementaciones iguales como se hizo con `sync-hash`), que la API recalcule y guarde el precio aplicado por línea (los `items` del pedido ya llevan `unit_price_usd`), y la interfaz en el panel y el catálogo.
+- **Ojo:** el agente Go sincroniza solo el precio base (`products.price_usd`); las listas por producto (`product_prices`) hoy salen del seed. Decidir en la tanda de dudas si el agente empuja precios por lista o si se gestionan solo en el panel.
+- Receta: `pnpm db:reset`, `pnpm test:db`, `pnpm test`, `pnpm e2e` en `apps/web`. Migraciones nuevas con prefijo `20261127` (la última es `20261127000100_rate_auto.sql`).
 
 ## Decisiones de la v1 (2026-11-27, ya resueltas, no volver a preguntar)
 - **Orden:** 9 tasa BCV, 10 precios escalonados, 11 autoactualización del agente, 12 OdooAdapter, 13 ChrystalAdapter, 14 WhatsApp, 15 validación de Saint (de menor a mayor riesgo).
