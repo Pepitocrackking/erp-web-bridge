@@ -188,7 +188,7 @@ Rama: `phase-9/bcv-rate`
 ## Fase 10: Precios escalonados y listas de precios
 Rama: `phase-10/tiered-pricing`
 
-- [ ] **10.1** Modelo: tramos de precio por volumen (`product_price_tiers`) y asignación de lista a cliente, con RLS y pruebas.
+- [x] **10.1** Modelo: tramos de precio por volumen (`product_price_tiers`) y asignación de lista a cliente, con RLS y pruebas.
 - [ ] **10.2** Motor de precios único en `shared-types` (lista del cliente + tramo por cantidad) usado por la API como autoridad.
 - [ ] **10.3** El carrito y la creación de pedidos cotizan con el motor; el pedido guarda el precio aplicado por línea.
 - [ ] **10.4** Panel: gestión de listas, tramos y asignación de listas a clientes.

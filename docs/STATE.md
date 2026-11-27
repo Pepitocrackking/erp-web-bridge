@@ -4,8 +4,9 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
 
 ## Posición
 - **Fase actual:** **Fase 10: Precios escalonados y listas de precios**, rama `phase-10/tiered-pricing` (creada desde `main`, sin push). Fase 9 cerrada y fusionada (PR #10, CI en verde, 2026-11-27). El usuario pidió hacer **todo el backlog v1** (fases 9 a 15 del ROADMAP).
-- **Última tarea completada:** ninguna de la Fase 10 todavía.
-- **Estado:** lista para empezar la tarea 10.1. Como es la primera tarea de la fase, `next-task` pide la tanda única de dudas al usuario.
+- **Última tarea completada:** 10.1 (migración `20261127000200_price_tiers.sql`: `product_price_tiers` con RLS, seed de tramos y 7 pruebas de RLS nuevas; RLS 64).
+- **Estado:** siguiente, la tarea 10.2 (motor de precios único en `shared-types`).
+- **Decisiones de la Fase 10 (2026-11-27, ya resueltas):** (1) listas y tramos se gestionan solo en el panel; el agente Go sigue sincronizando solo `products.price_usd`. (2) Los tramos pertenecen a una lista: gana el tramo de mayor `min_quantity` que no pase de la cantidad; si la lista no tiene tramos para ese producto, precio de la lista (`product_prices`) y, en su defecto, el base. Cliente sin lista = precio base sin tramos (RLS tampoco le deja leer la lista por defecto). La asignación cliente→lista ya existía (`b2b_customers.price_list_id`, UPDATE solo a admins).
 
 ### Relevo para la tarea 10.1 (precios)
 - **Ya existen** (Fase 3): `price_lists` (`org_id`, `code`, `name`, `is_default`; una lista por defecto por organización), `product_prices` (PK `product_id, price_list_id`; `price_usd`) y `b2b_customers.price_list_id`. RLS: el personal ve todo, el comprador solo su lista (`..0200_rls.sql`, políticas `product_prices_select`). El seed trae listas (el cliente de demo `C00001` está en «Mayorista», -10 %).

@@ -81,6 +81,11 @@ async function seed(c) {
     [ORG_A, ORG_B, P_A_ACTIVE, PL_A1, PL_A2, P_B, PL_B],
   );
   await c.query(
+    `INSERT INTO public.product_price_tiers (org_id, product_id, price_list_id, min_quantity, price_usd) VALUES
+       ($1, $3, $4, 10, 8.5), ($1, $3, $4, 50, 8), ($1, $3, $5, 10, 7.5), ($2, $6, $7, 10, 6)`,
+    [ORG_A, ORG_B, P_A_ACTIVE, PL_A1, PL_A2, P_B, PL_B],
+  );
+  await c.query(
     `INSERT INTO public.b2b_customers (id, org_id, erp_customer_code, tax_id, business_name, credit_limit_usd, price_list_id) VALUES
        ($1, $4, 'C1', 'J-1', 'Cliente A1', 1000, $5),
        ($2, $4, 'C2', 'J-2', 'Cliente A2', 500, NULL),
@@ -178,6 +183,7 @@ describe("anon", () => {
     "price_lists",
     "products",
     "product_prices",
+    "product_price_tiers",
     "b2b_customers",
     "exchange_rates",
     "web_orders",
@@ -216,6 +222,7 @@ describe("aislamiento de lectura entre tenants", () => {
         "price_lists",
         "products",
         "product_prices",
+        "product_price_tiers",
         "b2b_customers",
         "web_orders",
         "exchange_rates",
@@ -247,7 +254,7 @@ describe("aislamiento de lectura entre tenants", () => {
       const members = await attempt(c, `SELECT user_id FROM public.org_members`);
       assert.deepEqual(ids(members), [U_OWNER_A, U_ADMIN_A, U_STAFF_A, U_CUST_A1].sort());
 
-      for (const t of ["product_prices", "exchange_rates", "sync_logs"]) {
+      for (const t of ["product_prices", "product_price_tiers", "exchange_rates", "sync_logs"]) {
         const r = await attempt(c, `SELECT org_id FROM public.${t}`);
         assert.ok(r.rowCount > 0, `${t}: control positivo vacío`);
         assert.ok(
@@ -283,6 +290,7 @@ describe("aislamiento de lectura entre tenants", () => {
         "sync_logs",
         "org_members",
         "product_prices",
+        "product_price_tiers",
       ]) {
         const col = t === "organizations" ? "id" : "org_id";
         const r = await attempt(c, `SELECT 1 FROM public.${t} WHERE ${col} = $1`, [ORG_B]);
@@ -310,6 +318,14 @@ describe("escrituras entre tenants (casos negativos)", () => {
           [ORG_B, P_B, PL_B],
         ),
         "product_prices",
+      );
+      assertBlocked(
+        await attempt(
+          c,
+          `INSERT INTO public.product_price_tiers (org_id, product_id, price_list_id, min_quantity, price_usd) VALUES ($1, $2, $3, 5, 1)`,
+          [ORG_B, P_B, PL_B],
+        ),
+        "product_price_tiers",
       );
       assertBlocked(
         await attempt(
@@ -359,6 +375,8 @@ describe("escrituras entre tenants (casos negativos)", () => {
         ["price_lists delete", `DELETE FROM public.price_lists WHERE org_id = $1`],
         ["prices update", `UPDATE public.product_prices SET price_usd = 0 WHERE org_id = $1`],
         ["prices delete", `DELETE FROM public.product_prices WHERE org_id = $1`],
+        ["tiers update", `UPDATE public.product_price_tiers SET price_usd = 0 WHERE org_id = $1`],
+        ["tiers delete", `DELETE FROM public.product_price_tiers WHERE org_id = $1`],
         ["products delete", `DELETE FROM public.products WHERE org_id = $1`],
         ["orders delete", `DELETE FROM public.web_orders WHERE org_id = $1`],
       ];
@@ -414,6 +432,19 @@ describe("escrituras entre tenants (casos negativos)", () => {
         [C_A1, PL_B],
       );
       assert.equal(r2.error?.code, "23503", "lista de otro tenant");
+      // tramo en org A apuntando a un producto o a una lista de B
+      const r3 = await attempt(
+        c,
+        `INSERT INTO public.product_price_tiers (org_id, product_id, price_list_id, min_quantity, price_usd) VALUES ($1, $2, $3, 5, 1)`,
+        [ORG_A, P_B, PL_A1],
+      );
+      assert.equal(r3.error?.code, "23503", "tramo con producto de otro tenant");
+      const r4 = await attempt(
+        c,
+        `INSERT INTO public.product_price_tiers (org_id, product_id, price_list_id, min_quantity, price_usd) VALUES ($1, $2, $3, 5, 1)`,
+        [ORG_A, P_A_ACTIVE, PL_B],
+      );
+      assert.equal(r4.error?.code, "23503", "tramo con lista de otro tenant");
     }));
 });
 
@@ -490,6 +521,15 @@ describe("roles dentro de una organización", () => {
       assert.deepEqual(
         prices.rows.map((r) => [r.price_list_id, Number(r.price_usd)]),
         [[PL_A2, 8]],
+      );
+      const tiers = await attempt(
+        c,
+        `SELECT price_list_id, min_quantity, price_usd FROM public.product_price_tiers`,
+      );
+      assert.deepEqual(
+        tiers.rows.map((r) => [r.price_list_id, Number(r.min_quantity), Number(r.price_usd)]),
+        [[PL_A2, 10, 7.5]],
+        "el comprador solo ve los tramos de su lista",
       );
       assert.equal((await attempt(c, `SELECT 1 FROM public.sync_logs`)).rowCount, 0);
       assert.deepEqual(ids(await attempt(c, `SELECT user_id FROM public.org_members`)), [U_CUST_A1]);
@@ -609,6 +649,98 @@ describe("roles dentro de una organización", () => {
         await attempt(c, `UPDATE public.web_orders SET total_usd = 0 WHERE id = $1`, [O_A1]),
         "cambiar total de un pedido",
       );
+    }));
+});
+
+describe("tramos de precio por volumen (Fase 10)", () => {
+  const INSERT_TIER = `INSERT INTO public.product_price_tiers (org_id, product_id, price_list_id, min_quantity, price_usd) VALUES ($1, $2, $3, $4, $5)`;
+
+  it("admin: crea, edita y borra tramos de su organización", () =>
+    withTenants(async (c) => {
+      await as(c, U_ADMIN_A);
+      const created = await attempt(c, INSERT_TIER, [ORG_A, P_A_ACTIVE, PL_A2, 100, 7]);
+      assert.equal(created.rowCount, 1);
+      const edited = await attempt(
+        c,
+        `UPDATE public.product_price_tiers SET price_usd = 6.9 WHERE price_list_id = $1 AND min_quantity = 100`,
+        [PL_A2],
+      );
+      assert.equal(edited.rowCount, 1);
+      const removed = await attempt(
+        c,
+        `DELETE FROM public.product_price_tiers WHERE price_list_id = $1 AND min_quantity = 100`,
+        [PL_A2],
+      );
+      assert.equal(removed.rowCount, 1);
+    }));
+
+  it("el personal (staff) ve todos los tramos de A pero no los gestiona", () =>
+    withTenants(async (c) => {
+      await as(c, U_STAFF_A);
+      const all = await attempt(c, `SELECT org_id FROM public.product_price_tiers`);
+      assert.equal(all.rowCount, 3);
+      assert.ok(all.rows.every((r) => r.org_id === ORG_A));
+      assertBlocked(await attempt(c, INSERT_TIER, [ORG_A, P_A_ACTIVE, PL_A1, 100, 7]), "staff crea");
+      assertBlocked(
+        await attempt(c, `UPDATE public.product_price_tiers SET price_usd = 0`),
+        "staff edita",
+      );
+      assertBlocked(await attempt(c, `DELETE FROM public.product_price_tiers`), "staff borra");
+    }));
+
+  it("el comprador no puede crear, editar ni borrar tramos", () =>
+    withTenants(async (c) => {
+      await as(c, U_CUST_A1);
+      assertBlocked(await attempt(c, INSERT_TIER, [ORG_A, P_A_ACTIVE, PL_A2, 100, 1]), "crea");
+      assertBlocked(
+        await attempt(c, `UPDATE public.product_price_tiers SET price_usd = 0`),
+        "edita",
+      );
+      assertBlocked(await attempt(c, `DELETE FROM public.product_price_tiers`), "borra");
+    }));
+
+  it("un comprador sin lista asignada no ve ningún tramo", () =>
+    withTenants(async (c) => {
+      await c.query(`UPDATE public.b2b_customers SET price_list_id = NULL WHERE id = $1`, [C_A1]);
+      await as(c, U_CUST_A1);
+      assert.equal((await attempt(c, `SELECT 1 FROM public.product_price_tiers`)).rowCount, 0);
+    }));
+
+  it("restricciones: cantidad mínima positiva, precio no negativo y un tramo por umbral", () =>
+    withTenants(async (c) => {
+      await as(c, U_ADMIN_A);
+      for (const [label, qty, price] of [
+        ["cantidad 0", 0, 1],
+        ["cantidad negativa", -5, 1],
+        ["precio negativo", 5, -1],
+      ]) {
+        const r = await attempt(c, INSERT_TIER, [ORG_A, P_A_ACTIVE, PL_A2, qty, price]);
+        assert.equal(r.error?.code, "23514", label);
+      }
+      const dup = await attempt(c, INSERT_TIER, [ORG_A, P_A_ACTIVE, PL_A2, 10, 5]);
+      assert.equal(dup.error?.code, "23505", "mismo umbral en la misma lista y producto");
+      // el mismo umbral en otra lista sí es válido
+      const other = await attempt(c, INSERT_TIER, [ORG_A, P_A_ACTIVE, PL_A1, 20, 5]);
+      assert.equal(other.rowCount, 1);
+    }));
+
+  it("borrar un producto o una lista se lleva sus tramos", () =>
+    withTenants(async (c) => {
+      await c.query(`UPDATE public.b2b_customers SET price_list_id = NULL WHERE price_list_id = $1`, [
+        PL_A2,
+      ]);
+      await c.query(`DELETE FROM public.price_lists WHERE id = $1`, [PL_A2]);
+      const afterList = await c.query(
+        `SELECT count(*)::int AS n FROM public.product_price_tiers WHERE price_list_id = $1`,
+        [PL_A2],
+      );
+      assert.equal(afterList.rows[0].n, 0);
+      await c.query(`DELETE FROM public.products WHERE id = $1`, [P_A_ACTIVE]);
+      const afterProduct = await c.query(
+        `SELECT count(*)::int AS n FROM public.product_price_tiers WHERE product_id = $1`,
+        [P_A_ACTIVE],
+      );
+      assert.equal(afterProduct.rows[0].n, 0);
     }));
 });
 
