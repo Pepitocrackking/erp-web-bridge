@@ -225,8 +225,8 @@ Rama: `phase-12/odoo-adapter`
 - [x] **12.4** Configuración (`erp.type: odoo`) y documentación.
 
 ### Gate 12
-- [ ] E2E: catálogo sincronizado desde Odoo y pedido web convertido en presupuesto borrador; ningún documento confirmado ni factura.
-- [ ] Las pruebas de aislamiento de escritura pasan también para Odoo.
+- [x] E2E: catálogo sincronizado desde Odoo y pedido web convertido en presupuesto borrador; ningún documento confirmado ni factura.
+- [x] Las pruebas de aislamiento de escritura pasan también para Odoo.
 
 ---
 

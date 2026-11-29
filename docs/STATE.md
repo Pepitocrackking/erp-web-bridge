@@ -3,11 +3,11 @@
 Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo lee `retomar`. Se importa desde `CLAUDE.md`, así que se carga solo tras un `/clear`.
 
 ## Posición
-- **Fase actual:** **Fase 11: Actualización automática del agente** cerrada (Gate en verde, 2026-11-29; rama `phase-11/agent-autoupdate`, PR y merge en curso). Siguiente: **Fase 12: OdooAdapter** (`phase-12/odoo-adapter`). Fase 10 cerrada y fusionada (PR #11). El usuario pidió hacer **todo el backlog v1** (fases 9 a 15 del ROADMAP).
-- **Última tarea completada:** 11.4 (panel con versión del agente, «(disponible vX)», alertas `agent-outdated` y `agent-update-problem`; E2E `e2e/agent-update.spec.ts`, 4 pruebas). Antes, 11.3 (intercambio y reversión por el servicio de Windows, probados en el servicio real con `scripts/test-agent-update.ps1`), 11.2 (descarga + verificación SHA-256/Ed25519 + autoprueba, `internal/update`) y 11.1 (manifiesto firmado, `agent_releases`, `scripts/agent-release.mjs`).
-- **Estado:** Fase 11 completa y verificada; falta solo fusionar su PR y arrancar la Fase 12 sin preguntar. **El usuario autorizó (2026-11-29) a no preguntar nunca y usar siempre la opción recomendada, y a pasar solo a la fase siguiente al cerrar cada una (hasta la 15).**
-- **Decisiones de la Fase 11 (2026-11-29, ya resueltas):** (1) la autoactualización viene desactivada (`update.enabled`). (2) Las releases son globales, no por organización. (3) Una sola clave pública en `agent.yaml` (rotarla exige tocar cada agente). (4) La versión nueva se confirma por tiempo en marcha (`update.confirm_after`), no por una sincronización completa. (5) El panel solo mira las releases de `windows-amd64`.
-- **Trampas de la Fase 11:** `scripts/test-agent-update.ps1` y `e2e/agent-update.spec.ts` no deben correr a la vez (ambos publican releases en la misma base); el script usa el servicio `ErpAgentUpdTest` y necesita administrador (UAC). `version.FailOnStart` es un gancho solo de pruebas (`-ldflags -X`). `go test ./cmd/erp-agent` tarda ~105 s por las 5 pruebas con procesos reales (`-short` las omite). Un `toContainText` sobre `agent-version` también coincide con el sufijo «(disponible vX)»: usar `toHaveText`.
+- **Fase actual:** **Fase 12: OdooAdapter** cerrada (Gate en verde, 2026-11-29; rama `phase-12/odoo-adapter`, PR y merge en curso). Siguiente: **Fase 13: ChrystalAdapter** (`phase-13/chrystal-adapter`). Fase 11 cerrada y fusionada (PR #12, CI en verde). El usuario pidió hacer **todo el backlog v1** (fases 9 a 15 del ROADMAP).
+- **Última tarea completada:** 12.4 (`erp.type: odoo` en `agent.yaml`, E2E `e2e/orders-to-odoo.spec.ts`, `docs/odoo.md`). Antes, 12.3 (presupuestos en borrador `sale.order`/`draft`, lista blanca y verificación del usuario), 12.2 (lectura de productos y clientes por JSON-RPC con mapeo) y 12.1 (sandbox de Odoo 17 en Docker con los mismos datos que Saint).
+- **Estado:** Fase 12 completa y verificada; falta solo fusionar su PR y arrancar la Fase 13 sin preguntar. **El usuario autorizó (2026-11-29) a no preguntar nunca y usar siempre la opción recomendada, y a pasar solo a la fase siguiente al cerrar cada una (hasta la 15).**
+- **Decisiones de la Fase 12 (2026-11-29, ya resueltas):** (1) Odoo Community 17 por `/jsonrpc` (la API JSON-2 es el reemplazo futuro). (2) El usuario del agente es interno, con un grupo propio «ERP Bridge Agent» (crear/leer/modificar `sale.order` y renglones, sin borrar) más «Show Accounting Features - Readonly» solo para leer `credit`; **no** «Ventas / Usuario» (da escritura sobre entregas) ni administrador: `VerifyWriteIsolation` lo comprueba con `check_access_rights`. (3) Los productos del sandbox no llevan impuestos para que el total del borrador coincida con el web. (4) No se sincronizan las listas de precios de Odoo. (5) Moneda de la compañía = USD.
+- **Trampas de la Fase 12:** `docker compose --profile odoo down -v` borra TAMBIÉN el volumen de Saint (mismo proyecto): rehacer `bash scripts/saint-sandbox.sh up`. La primera creación de la base de Odoo tarda ~3 min. En bash con `MSYS_NO_PATHCONV=1`, `curl -o /dev/null` falla: usar `>/dev/null`. Las pruebas Go de Odoo se activan con `ODOO_TEST_URL=http://localhost:18069`; el E2E de Odoo se omite solo si Odoo no responde. Un usuario creado por JSON-RPC con `groups_id` solo con el grupo propio NO es interno: añadir `base.group_user`. Odoo permite crear un `sale.order` sin `state` explícito (queda `draft`); `price_unit` enviado en el create se respeta.
 
 ## Decisiones de la v1 (2026-11-27, ya resueltas, no volver a preguntar)
 - **Orden:** 9 tasa BCV, 10 precios escalonados, 11 autoactualización del agente, 12 OdooAdapter, 13 ChrystalAdapter, 14 WhatsApp, 15 validación de Saint (de menor a mayor riesgo).
@@ -85,7 +85,7 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
   - **Cifras:** shared-types 125, web 116, API 293, RLS 64, Playwright 70 (+6 saltadas). Los E2E de `cart.spec.ts` ahora esperan 10 uds = $ 40,20 (tramo), no 42,30.
   - Backlog que quedó fuera: sincronizar precios por lista desde el agente; paginación del panel de precios; revalidar tramos si baja el precio de la lista.
 
-- **Fase 11** (PR de `phase-11/agent-autoupdate`, 2026-11-29): actualización automática del agente. Evidencia en `docs/evidence/phase-11.md`; guía en `docs/agent-update.md`.
+- **Fase 11** (PR #12, fusionado el 2026-11-29, CI en verde): actualización automática del agente. Evidencia en `docs/evidence/phase-11.md`; guía en `docs/agent-update.md`.
   - **API/BD:** migración `20261129000100_agent_releases.sql` (`agent_releases` con RLS de columnas, `organizations.agent_update_note`); `GET /v1/agent/manifest`; el latido acepta `update_note`.
   - **Firma:** Ed25519 sobre `erp-agent-release/v1\n<versión>\n<plataforma>\n<sha256>\n<tamaño>\n`; la URL no se firma; la clave pública va en `agent.yaml` (`update.public_key`). `scripts/agent-release.mjs` (`keygen|publish|retire|list`). Semver implementado en TS, Go y Node con vectores compartidos.
   - **Agente:** `internal/update` (verifica, descarga, `-selftest`, intercambio `exe`→`.old`, estado en `update/state.json`, reversión tras `max_attempts` arranques sin confirmar, versión mala bloqueada y conservada como `.failed`); `agent.Run` devuelve `ErrRestartForUpdate`; códigos de salida 75 (actualizado) y 76 (revertido); en servicio, sale con error para que el SCM reinicie.
@@ -93,9 +93,15 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
   - **Cifras:** shared-types 132, web 123, API 302, RLS 68, scripts 16, Go 17 paquetes con `-race`, Playwright 74 (+6 saltadas). Prueba real del servicio de Windows: 28 comprobaciones OK.
   - Backlog que quedó fuera: varias claves públicas a la vez; instalador de la primera vez; confirmar por sincronización completada; plataformas distintas de `windows-amd64` probadas de extremo a extremo.
 
+- **Fase 12** (PR de `phase-12/odoo-adapter`, 2026-11-29): OdooAdapter. Evidencia en `docs/evidence/phase-12.md`; guía en `docs/odoo.md`.
+  - **Sandbox:** perfil `odoo` del `docker-compose.yml` (`odoo-db`, `odoo-init`, `odoo`; puerto 18069, base `ODOO_DEMO`), `scripts/odoo-sandbox.sh|ps1` (`up|seed|reset|status|down`), `infra/odoo-sandbox/` (`mapping.odoo.yaml`, `tools/seed.mjs`, `rpc.mjs`, `status.mjs`). El catálogo ficticio ahora vive en `infra/saint-sandbox/tools/catalog.mjs` y lo comparten Saint y Odoo (311 productos, 48 clientes). Credenciales de desarrollo: `admin/admin`, `erp_agent/agent_demo_2026`.
+  - **Agente:** `packages/erp-agent/internal/erp/odoo/` (`rpc.go` cliente, `guard.go` lista blanca, `mapping.go`, `adapter.go` lectura, `orders.go` presupuestos, `permissions.go` verificación); `erp.TypeOdoo`; `config.Odoo` (`erp.odoo.url|database|login|password|mapping_file`, `ERP_AGENT_ODOO_PASSWORD`); `agent.NewERP` lo instancia.
+  - **Cifras:** Go 18 paquetes con `-race` (Odoo: 17 unitarias + 5 contra el sandbox), Playwright 75 (+6 saltadas); TypeScript sin cambios (shared-types 132, web 123, API 302, RLS 68).
+  - Backlog que quedó fuera: multicompañía; existencias por almacén; sincronizar `product.pricelist`; migrar a la API JSON-2 cuando se retire `/jsonrpc`.
+
 
 ## Siguiente acción
-El proyecto base está completo y el backlog v1 avanza por fases (9 a 11 hechas). **Siguiente: Fase 12 (OdooAdapter)**, luego 13 ChrystalAdapter, 14 WhatsApp y 15 validación de Saint, cada una con su rama `phase-N/<slug>`, `next-task` por tarea y `phase-gate` al cerrar, sin preguntar (decisiones de la v1 en la sección de arriba).
+El proyecto base está completo y el backlog v1 avanza por fases (9 a 12 hechas). **Siguiente: Fase 13 (ChrystalAdapter)**, luego 14 WhatsApp y 15 validación de Saint, cada una con su rama `phase-N/<slug>`, `next-task` por tarea y `phase-gate` al cerrar, sin preguntar (decisiones de la v1 en la sección de arriba).
 
 **Pendientes honestos que dejó la Fase 8** (detalle en `docs/security.md` y `docs/deploy.md`): nada se desplegó en una nube real (falta comprobar el certificado SSL del pooler de Supabase); CSP completa con nonces; rate limiting compartido entre instancias; rol de base de datos dedicado para la ingesta (hoy `postgres`); cifrar `agent.yaml` con DPAPI.
 
@@ -179,4 +185,4 @@ El proyecto base está completo y el backlog v1 avanza por fases (9 a 11 hechas)
 - Validar el flujo de trabajo: `bash scripts/validate-workflow.sh`.
 
 ## Última actualización
-2026-11-29. Fase 11 cerrada (actualización automática del agente). Siguiente: Fase 12 (OdooAdapter).
+2026-11-29. Fase 12 cerrada (OdooAdapter). Siguiente: Fase 13 (ChrystalAdapter).
