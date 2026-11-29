@@ -210,9 +210,9 @@ Rama: `phase-11/agent-autoupdate`
 - [x] **11.4** Panel: versión del agente de cada organización y aviso de desactualizado.
 
 ### Gate 11
-- [ ] Actualización real v1 a v2 con el servicio de Windows, sin perder la cola `outbox`.
-- [ ] Un binario con hash o firma erróneos se rechaza.
-- [ ] Una versión que no arranca revierte sola.
+- [x] Actualización real v1 a v2 con el servicio de Windows, sin perder la cola `outbox`.
+- [x] Un binario con hash o firma erróneos se rechaza.
+- [x] Una versión que no arranca revierte sola.
 
 ---
 
