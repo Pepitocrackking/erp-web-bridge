@@ -2,12 +2,12 @@
 
 Agente local en Go (un único `.exe`, sin CGO ni dependencias externas). Fuera del workspace pnpm.
 
-Lee el ERP del comercio (Saint y Odoo) y empuja **solo los cambios** por HTTPS a la API. Nunca abre puertos: todas las conexiones son salientes.
+Lee el ERP del comercio (Saint, Odoo y Chrystal) y empuja **solo los cambios** por HTTPS a la API. Nunca abre puertos: todas las conexiones son salientes.
 
 ## Cómo funciona
 
 ```
-ERP (Saint / Odoo / mock) ──► Syncer ──► cola SQLite (outbox) ──► Sender ──HTTPS──► API
+ERP (Saint / Odoo / Chrystal / mock) ──► Syncer ──► cola SQLite (outbox) ──► Sender ──HTTPS──► API
                          │                                    │
                          └── huellas SHA-256 (delta) ◄────────┘ (se guardan al confirmar)
 ```
@@ -76,6 +76,16 @@ ODOO_TEST_URL=http://localhost:18069 go test -count=1 -v ./internal/erp/odoo/
 ```
 
 Configuración y seguridad del adaptador de Odoo: [`docs/odoo.md`](../../docs/odoo.md).
+
+Prueba contra el sandbox supuesto de Chrystal (`bash scripts/chrystal-sandbox.sh up`; se omite sin las variables):
+
+```
+CHRYSTAL_TEST_DSN='postgres://chrystal:chrystal_demo_2026@localhost:15432/chrystal_demo' \
+CHRYSTAL_AGENT_TEST_DSN='postgres://erp_agent:agent_demo_2026@localhost:15432/chrystal_demo' \
+  go test -count=1 -v ./internal/erp/chrystal/
+```
+
+⚠ El adaptador de Chrystal **no está validado** contra un Chrystal real: [`docs/chrystal.md`](../../docs/chrystal.md).
 
 ## Seguridad contable de los pedidos
 

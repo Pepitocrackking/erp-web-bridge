@@ -6,13 +6,14 @@
 #   ERP_AGENT_API_KEY     -> api.api_key
 #   ERP_AGENT_SAINT_DSN   -> erp.saint.dsn
 #   ERP_AGENT_ODOO_PASSWORD -> erp.odoo.password
+#   ERP_AGENT_CHRYSTAL_DSN  -> erp.chrystal.dsn
 
 api:
   url: https://api.tu-dominio.com # https obligatorio (http solo hacia localhost)
   api_key: CAMBIAME # la x-api-key de tu organización; la organización sale de la clave
 
 erp:
-  type: saint # saint | odoo | mock
+  type: saint # saint | odoo | chrystal | mock
   saint:
     # SQL Server de Saint. Sandbox local: puerto 14330, base SAINT_DEMO, login erp_agent.
     # USA UN LOGIN RESTRINGIDO, NUNCA sa: solo lectura de los datos maestros e INSERT en las tablas
@@ -32,6 +33,13 @@ erp:
     login: erp_agent
     password: CAMBIAME
     mapping_file: ../../infra/odoo-sandbox/mapping.odoo.yaml
+  chrystal: # solo si type: chrystal. ⚠ NO validado contra un Chrystal real (ver docs/chrystal.md)
+    # Base SQL de Chrystal (hoy PostgreSQL). Sandbox local: puerto 15432, base chrystal_demo, rol erp_agent.
+    # USA EL ROL RESTRINGIDO, NUNCA el propietario de la base: solo lectura de los datos maestros e INSERT en las
+    # tablas de borrador de pedidos. Con un rol que pueda escribir fuera de los borradores, el agente se niega a
+    # procesar pedidos. También se admite por la variable ERP_AGENT_CHRYSTAL_DSN.
+    dsn: "postgres://erp_agent:CONTRASENA@localhost:15432/chrystal_demo"
+    mapping_file: ../../infra/chrystal-sandbox/mapping.chrystal.yaml
   mock: # solo si type: mock (demos sin ERP físico)
     products: 50
     customers: 10

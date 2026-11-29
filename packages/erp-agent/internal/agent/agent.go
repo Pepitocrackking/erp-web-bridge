@@ -94,6 +94,7 @@ func NewERP(cfg *config.Config, log *slog.Logger) (erp.Adapter, func() error, er
 		}
 		db.SetMaxOpenConns(2)
 		db.SetConnMaxLifetime(30 * time.Minute)
+		log.Warn("el adaptador de Chrystal NO está validado contra un Chrystal real: parte de un esquema supuesto; revisa el mapeo con la base del cliente antes de confiar en él (docs/chrystal.md)")
 		return chrystal.New(db, m, log), db.Close, nil
 	case erp.TypeSaint:
 		m, err := saint.LoadMapping(cfg.ERP.Saint.MappingFile)
