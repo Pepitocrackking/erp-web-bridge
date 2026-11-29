@@ -233,14 +233,14 @@ Rama: `phase-12/odoo-adapter`
 ## Fase 13: ChrystalAdapter
 Rama: `phase-13/chrystal-adapter`
 
-- [ ] **13.1** Sandbox supuesto de Chrystal en Docker (motor SQL genérico) y mapeo configurable.
-- [ ] **13.2** `erp/chrystal`: lectura de productos, existencias y clientes.
-- [ ] **13.3** Escritura de pedidos solo como borradores, con lista blanca.
-- [ ] **13.4** Documentación marcando el adaptador como **no validado contra Chrystal real**.
+- [x] **13.1** Sandbox supuesto de Chrystal en Docker (motor SQL genérico) y mapeo configurable.
+- [x] **13.2** `erp/chrystal`: lectura de productos, existencias y clientes.
+- [x] **13.3** Escritura de pedidos solo como borradores, con lista blanca.
+- [x] **13.4** Documentación marcando el adaptador como **no validado contra Chrystal real**.
 
 ### Gate 13
-- [ ] E2E contra el sandbox supuesto: sincronización y pedido borrador.
-- [ ] Las pruebas de aislamiento de escritura pasan.
+- [x] E2E contra el sandbox supuesto: sincronización y pedido borrador.
+- [x] Las pruebas de aislamiento de escritura pasan.
 
 ---
 

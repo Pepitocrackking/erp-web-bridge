@@ -314,3 +314,46 @@ func TestOdooRutaDelMapeoEsRelativaAlArchivo(t *testing.T) {
 		t.Fatalf("mapping_file = %q", c.ERP.Odoo.MappingFile)
 	}
 }
+
+const chrystalMinimo = `
+api: {url: "https://api.ejemplo.com", api_key: k}
+erp:
+  type: chrystal
+  chrystal: {dsn: "postgres://erp_agent:p@localhost:15432/chrystal_demo", mapping_file: m.yaml}
+`
+
+func TestChrystalConfiguracion(t *testing.T) {
+	c, err := Parse([]byte(chrystalMinimo), noEnv)
+	if err != nil || c.ERP.Chrystal.MappingFile != "m.yaml" {
+		t.Fatalf("err=%v c=%+v", err, c)
+	}
+	// El DSN puede venir del entorno y manda sobre el archivo.
+	c, err = Parse([]byte(strings.Replace(chrystalMinimo, `dsn: "postgres://erp_agent:p@localhost:15432/chrystal_demo", `, "", 1)), func(k string) string {
+		if k == "ERP_AGENT_CHRYSTAL_DSN" {
+			return "postgres://del-entorno"
+		}
+		return ""
+	})
+	if err != nil || c.ERP.Chrystal.DSN != "postgres://del-entorno" {
+		t.Fatalf("err=%v c=%+v", err, c)
+	}
+	_, err = Parse([]byte("api: {url: \"https://x.com\", api_key: k}\nerp: {type: chrystal}\n"), noEnv)
+	if err == nil || !strings.Contains(err.Error(), "erp.chrystal.dsn") || !strings.Contains(err.Error(), "erp.chrystal.mapping_file") {
+		t.Fatalf("debe pedir dsn y mapeo: %v", err)
+	}
+}
+
+func TestChrystalRutaDelMapeoEsRelativaAlArchivo(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "agent.yaml")
+	if err := os.WriteFile(p, []byte(chrystalMinimo), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ERP.Chrystal.MappingFile != filepath.Join(dir, "m.yaml") {
+		t.Fatalf("mapping_file = %q", c.ERP.Chrystal.MappingFile)
+	}
+}

@@ -39,10 +39,11 @@ type API struct {
 
 // ERP: de dónde se leen los datos.
 type ERP struct {
-	Type  string `yaml:"type"` // saint | odoo | mock
-	Saint Saint  `yaml:"saint"`
-	Odoo  Odoo   `yaml:"odoo"`
-	Mock  Mock   `yaml:"mock"`
+	Type     string   `yaml:"type"` // saint | odoo | chrystal | mock
+	Saint    Saint    `yaml:"saint"`
+	Odoo     Odoo     `yaml:"odoo"`
+	Chrystal Chrystal `yaml:"chrystal"`
+	Mock     Mock     `yaml:"mock"`
 }
 
 // Saint: conexión a SQL Server y archivo de mapeo de columnas.
@@ -132,6 +133,9 @@ func Load(path string) (*Config, error) {
 	cfg.Store.Path = rel(dir, cfg.Store.Path)
 	cfg.Log.File = rel(dir, cfg.Log.File)
 	cfg.Update.Dir = rel(dir, cfg.Update.Dir)
+	if cfg.ERP.Chrystal.MappingFile != "" {
+		cfg.ERP.Chrystal.MappingFile = rel(dir, cfg.ERP.Chrystal.MappingFile)
+	}
 	if cfg.ERP.Odoo.MappingFile != "" {
 		cfg.ERP.Odoo.MappingFile = rel(dir, cfg.ERP.Odoo.MappingFile)
 	}
@@ -159,6 +163,9 @@ func Parse(data []byte, getenv func(string) string) (*Config, error) {
 	}
 	if v := getenv("ERP_AGENT_API_KEY"); v != "" {
 		cfg.API.APIKey = v
+	}
+	if v := getenv("ERP_AGENT_CHRYSTAL_DSN"); v != "" {
+		cfg.ERP.Chrystal.DSN = v
 	}
 	if v := getenv("ERP_AGENT_ODOO_PASSWORD"); v != "" {
 		cfg.ERP.Odoo.Password = v
@@ -198,6 +205,13 @@ func (c *Config) Validate() error {
 		if c.ERP.Saint.MappingFile == "" {
 			bad("erp.saint.mapping_file es obligatoria")
 		}
+	case "chrystal":
+		if c.ERP.Chrystal.DSN == "" {
+			bad("erp.chrystal.dsn es obligatoria (o la variable ERP_AGENT_CHRYSTAL_DSN)")
+		}
+		if c.ERP.Chrystal.MappingFile == "" {
+			bad("erp.chrystal.mapping_file es obligatoria")
+		}
 	case "odoo":
 		o := c.ERP.Odoo
 		if u, err := url.Parse(o.URL); o.URL == "" || err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
@@ -222,9 +236,9 @@ func (c *Config) Validate() error {
 			bad("erp.mock: las cantidades no pueden ser negativas")
 		}
 	case "":
-		bad("erp.type es obligatorio (saint | odoo | mock)")
+		bad("erp.type es obligatorio (saint | odoo | chrystal | mock)")
 	default:
-		bad("erp.type desconocido: %q (saint | odoo | mock)", c.ERP.Type)
+		bad("erp.type desconocido: %q (saint | odoo | chrystal | mock)", c.ERP.Type)
 	}
 
 	if c.Sync.Interval < time.Second {
@@ -289,5 +303,12 @@ type Odoo struct {
 	DB          string `yaml:"database"` // nombre de la base
 	Login       string `yaml:"login"`
 	Password    string `yaml:"password"` // contraseña o clave API; mejor por ERP_AGENT_ODOO_PASSWORD
+	MappingFile string `yaml:"mapping_file"`
+}
+
+// Chrystal: conexión a la base SQL de Chrystal y archivo de mapeo. ⚠ El adaptador NO está validado contra un
+// Chrystal real (ver docs/chrystal.md). Usa el rol restringido del agente, nunca el propietario de la base.
+type Chrystal struct {
+	DSN         string `yaml:"dsn"` // postgres://usuario:clave@host:5432/base
 	MappingFile string `yaml:"mapping_file"`
 }

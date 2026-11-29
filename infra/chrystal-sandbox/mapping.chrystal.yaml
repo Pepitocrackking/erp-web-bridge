@@ -1,0 +1,73 @@
+# Mapeo configurable de Chrystal (Cristal) a los campos canónicos del puente.
+#
+# ⚠ NO VALIDADO CONTRA UN CHRYSTAL REAL. Ni el motor de base de datos (aquí PostgreSQL, como «motor SQL genérico»)
+# ni los nombres de tablas y columnas son datos confirmados: son un esquema supuesto, el del sandbox de
+# `docker compose --profile chrystal` (infra/chrystal-sandbox). En un cliente real todo esto probablemente cambie y
+# se ajusta AQUÍ, nunca en el código del agente. Ver docs/chrystal.md.
+#
+# Convenciones:
+#   - `column` es el nombre en la base; la clave de la izquierda es el campo canónico.
+#   - Los identificadores van en minúsculas, números y guion bajo (como PostgreSQL guarda lo que no se crea entre
+#     comillas); el agente los cita con comillas dobles.
+#   - `true_when` es el valor (texto) de la columna que significa «activo».
+#   - `filter` es una condición SQL opcional que se añade al WHERE de la lectura (una sola, sin `;` ni comentarios).
+#   - Los precios y límites se asumen en USD (el motor multimoneda calcula los Bs en la nube).
+
+version: 1
+erp: chrystal
+dialect: postgres # único motor probado
+
+# Artículo -> products (nube)
+product:
+  table: articulos
+  fields:
+    sku: { column: codigo }
+    name: { column: descripcion }
+    category: { column: id_categoria, lookup: { table: categorias, key: id, label: nombre } }
+    price_usd: { column: precio }
+    stock: { column: existencia } # existencia total de todos los almacenes
+    active: { column: activo, true_when: "S" }
+  filter: null
+
+# Cliente -> b2b_customers (nube)
+customer:
+  table: clientes
+  fields:
+    customer_code: { column: codigo }
+    business_name: { column: razon_social }
+    tax_id: { column: rif }
+    credit_limit_usd: { column: limite_credito }
+    current_debt_usd: { column: saldo }
+    active: { column: activo, true_when: "S" }
+  filter: null
+
+# Pedido web -> borrador en el ERP. El agente SOLO escribe en estas dos tablas, y siempre como borrador: nunca en
+# tablas fiscales (facturas, cuentas por cobrar...).
+#   - `status.value` es el valor fijo que marca el registro como borrador.
+#   - `number_sequence` genera el correlativo del borrador: prefix + el número con ceros a la izquierda.
+#   - `web_id` guarda el id del pedido web y debe tener índice ÚNICO en el ERP: es lo que impide que reintentar un
+#     pedido cree un borrador duplicado.
+order_draft:
+  # Tablas fiscales que el agente jamás debe poder escribir: el borrador no puede apuntar a ellas y, al arrancar, se
+  # comprueba que su rol de base de datos no tenga permiso de escritura sobre ninguna.
+  protected_tables: [facturas, factura_items, cuentas_por_cobrar]
+  header:
+    table: pedidos_web
+    number_sequence: { name: seq_pedido_web, prefix: PC, width: 7 }
+    fields:
+      number: { column: numero }
+      web_id: { column: id_web }
+      customer_code: { column: cliente }
+      total_usd: { column: total }
+      exchange_rate: { column: tasa }
+      notes: { column: notas }
+      status: { column: estado, value: BORRADOR }
+  items:
+    table: pedidos_web_items
+    fields:
+      number: { column: numero }
+      line: { column: linea }
+      sku: { column: articulo }
+      quantity: { column: cantidad }
+      unit_price_usd: { column: precio }
+      line_total_usd: { column: total_linea }

@@ -4,9 +4,10 @@ import "context"
 
 // Tipos de ERP soportados. Coinciden con organizations.erp_type en la base.
 const (
-	TypeSaint = "saint"
-	TypeMock  = "mock"
-	TypeOdoo  = "odoo"
+	TypeSaint    = "saint"
+	TypeMock     = "mock"
+	TypeOdoo     = "odoo"
+	TypeChrystal = "chrystal"
 )
 
 // Adapter es la interfaz común que implementa cada ERP. Es de solo lectura y
