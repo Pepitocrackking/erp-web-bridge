@@ -13,12 +13,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	_ "github.com/jackc/pgx/v5/stdlib"  // driver "pgx" (Chrystal sobre PostgreSQL)
 	_ "github.com/microsoft/go-mssqldb" // driver "sqlserver"
 
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/api"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/batch"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/config"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/erp"
+	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/erp/chrystal"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/erp/mock"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/erp/odoo"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/erp/saint"
@@ -81,6 +83,18 @@ func NewERP(cfg *config.Config, log *slog.Logger) (erp.Adapter, func() error, er
 		o := cfg.ERP.Odoo
 		return odoo.New(odoo.NewClient(o.URL, o.DB, o.Login, o.Password, odoo.NewGuard(m)), m, log),
 			func() error { return nil }, nil
+	case erp.TypeChrystal:
+		m, err := chrystal.LoadMapping(cfg.ERP.Chrystal.MappingFile)
+		if err != nil {
+			return nil, nil, err
+		}
+		db, err := sql.Open("pgx", cfg.ERP.Chrystal.DSN)
+		if err != nil {
+			return nil, nil, fmt.Errorf("chrystal: abriendo la conexión: %w", err)
+		}
+		db.SetMaxOpenConns(2)
+		db.SetConnMaxLifetime(30 * time.Minute)
+		return chrystal.New(db, m, log), db.Close, nil
 	case erp.TypeSaint:
 		m, err := saint.LoadMapping(cfg.ERP.Saint.MappingFile)
 		if err != nil {
