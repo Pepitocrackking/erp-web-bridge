@@ -39,3 +39,28 @@ describe("ProductCard", () => {
     );
   });
 });
+
+describe("ProductCard: precios por volumen", () => {
+  it("lista los tramos del comprador en orden", () => {
+    render(
+      <ProductCard
+        item={{
+          ...item,
+          tiers: [
+            { minQuantity: 10, priceUsd: 8.5, priceBs: 310.25 },
+            { minQuantity: 50, priceUsd: 7, priceBs: 255.5 },
+          ],
+        }}
+      />,
+    );
+    const rows = screen.getAllByTestId("tier-item");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("Desde 10 unidades: $ 8,50 c/u");
+    expect(rows[1]).toHaveTextContent("Desde 50 unidades: $ 7,00 c/u");
+  });
+
+  it("sin tramos no muestra la lista", () => {
+    render(<ProductCard item={item} />);
+    expect(screen.queryByTestId("tier-list")).toBeNull();
+  });
+});

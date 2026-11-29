@@ -192,7 +192,7 @@ Rama: `phase-10/tiered-pricing`
 - [x] **10.2** Motor de precios único en `shared-types` (lista del cliente + tramo por cantidad) usado por la API como autoridad.
 - [x] **10.3** El carrito y la creación de pedidos cotizan con el motor; el pedido guarda el precio aplicado por línea.
 - [x] **10.4** Panel: gestión de listas, tramos y asignación de listas a clientes.
-- [ ] **10.5** Catálogo y carrito muestran el precio por tramo y cuánto falta para el siguiente.
+- [x] **10.5** Catálogo y carrito muestran el precio por tramo y cuánto falta para el siguiente.
 
 ### Gate 10
 - [ ] E2E: dos clientes con listas distintas ven y pagan precios distintos; un tramo de volumen cambia el total.

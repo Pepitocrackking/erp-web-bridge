@@ -1,7 +1,7 @@
 import { ORDER_MAX_LINES, ORDER_MAX_QUANTITY } from "@erp-web-bridge/shared-types";
 import { addItem, parseCart, removeItem, serializeCart, setQuantity } from "../lib/cart";
 import { mapOrderError } from "../lib/orders";
-import { buildQuote, creditInfo } from "../lib/quote";
+import { buildQuote, creditInfo, tierNotes } from "../lib/quote";
 import type { ProductRow } from "../lib/catalog";
 
 describe("carrito", () => {
@@ -262,5 +262,53 @@ describe("mapOrderError", () => {
     expect(mapOrderError(400, {}).code).toBe("invalid");
     expect(mapOrderError(500, null).code).toBe("unexpected");
     expect(mapOrderError(422, "texto raro").code).toBe("unexpected");
+  });
+});
+
+describe("tierNotes", () => {
+  const rowT: ProductRow = {
+    ...row("T", 10, 1000, 9),
+    product_price_tiers: [
+      { min_quantity: 10, price_usd: 8.5 },
+      { min_quantity: 50, price_usd: 7 },
+    ],
+  };
+  const lineOf = (quantity: number) =>
+    buildQuote({
+      items: [{ sku: "T", quantity }],
+      rows: [rowT],
+      rateBs: 36.5,
+      credit: creditInfo(100000, 0, 0),
+    }).lines[0]!;
+
+  it("antes del primer tramo solo dice cuánto falta para el siguiente", () => {
+    expect(tierNotes(lineOf(7))).toEqual({
+      applied: null,
+      next: "Compra 3 más y paga $ 8,50 c/u",
+    });
+  });
+
+  it("con un tramo aplicado dice cuánto se ahorra y cuánto falta para el siguiente", () => {
+    expect(tierNotes(lineOf(10))).toEqual({
+      applied: "Precio por volumen: ahorras $ 0,50 por unidad",
+      next: "Compra 40 más y paga $ 7,00 c/u",
+    });
+  });
+
+  it("en el último tramo ya no hay siguiente", () => {
+    expect(tierNotes(lineOf(80))).toEqual({
+      applied: "Precio por volumen: ahorras $ 2,00 por unidad",
+      next: null,
+    });
+  });
+
+  it("sin tramos no hay notas", () => {
+    const plain = buildQuote({
+      items: [{ sku: "A", quantity: 3 }],
+      rows: [row("A", 10, 100)],
+      rateBs: 36.5,
+      credit: creditInfo(1000, 0, 0),
+    }).lines[0]!;
+    expect(tierNotes(plain)).toEqual({ applied: null, next: null });
   });
 });

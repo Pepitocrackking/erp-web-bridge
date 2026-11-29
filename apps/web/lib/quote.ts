@@ -1,4 +1,5 @@
 import {
+  formatUsd,
   lineTotalUsd,
   sumUsd,
   usdToBs,
@@ -110,5 +111,30 @@ export function buildQuote(input: {
     credit: input.credit,
     exceedsCredit: overCents > 0,
     overByUsd: Math.max(overCents, 0) / 100,
+  };
+}
+
+const qtyText = (n: number) => String(n).replace(".", ",");
+
+export interface TierNotes {
+  /** «Precio por volumen: ahorras $ X por unidad» cuando ya se aplica un tramo. */
+  applied: string | null;
+  /** «Compra N más y paga $ X c/u» cuando falta poco para el siguiente tramo. */
+  next: string | null;
+}
+
+/** Textos que explican el tramo de una línea del carrito y cuánto falta para el siguiente. */
+export function tierNotes(line: QuoteLine): TierNotes {
+  const savingCents = Math.round(line.listUnitUsd * 100) - Math.round(line.unitUsd * 100);
+  return {
+    applied:
+      line.priceSource === "tier" && savingCents > 0
+        ? `Precio por volumen: ahorras ${formatUsd(savingCents / 100)} por unidad`
+        : line.priceSource === "tier"
+          ? "Precio por volumen aplicado"
+          : null,
+    next: line.nextTier
+      ? `Compra ${qtyText(line.nextTier.missingQuantity)} más y paga ${formatUsd(line.nextTier.priceUsd)} c/u`
+      : null,
   };
 }
