@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Pepitocrackking/erp-web-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/Pepitocrackking/erp-web-bridge/actions/workflows/ci.yml)
 
-**Puente seguro entre el ERP local de un comercio (Saint Enterprise primero, Odoo después) y un catálogo web B2B multimoneda (USD y Bs).**
+**Puente seguro entre el ERP local de un comercio (Saint Enterprise y Odoo) y un catálogo web B2B multimoneda (USD y Bs).**
 
 Un agente local escrito en Go lee el ERP y empuja los cambios por HTTPS hacia la nube. No abre puertos en el cliente, tolera cortes de luz e internet y **nunca escribe en tablas fiscales**: los pedidos web vuelven al ERP como borradores. En la nube, una API NestJS y Supabase (PostgreSQL con RLS y Realtime) alimentan un catálogo B2B instalable como PWA y un panel de administración que se actualiza en vivo.
 
@@ -75,6 +75,7 @@ sequenceDiagram
 | `apps/web` | Next.js 16 + Tailwind 4: catálogo B2B (búsqueda, categorías, precio por lista), carrito con crédito, panel de administración **en vivo** con alertas, simulador de ERP, solicitudes de acceso, **PWA** instalable con catálogo sin conexión. |
 | `supabase/` | Migraciones SQL, RLS y seed con dos organizaciones. |
 | `infra/saint-sandbox` | SQL Server 2022 en Docker que replica las tablas de Saint (`SAPROD`, `SAEXIS`, `SACLIE`, `SADEPO`, `SAINSTA`) con 311 productos y 48 clientes, para probar el adaptador de verdad. |
+| `infra/odoo-sandbox` | Odoo Community 17 en Docker (perfil `odoo`) con los mismos 311 productos y 48 clientes, y el usuario restringido del agente. Ver [`docs/odoo.md`](docs/odoo.md). |
 
 ## Guion de demo (5 minutos)
 

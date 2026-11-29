@@ -71,7 +71,7 @@ type UnsafeLoginError struct {
 
 func (e *UnsafeLoginError) Error() string {
 	return "el login del ERP (" + e.Login + ") puede escribir fuera de los borradores: " + strings.Join(e.Problems, "; ") +
-		". Por seguridad contable el agente no escribirá pedidos con él: usa un login restringido (solo lectura de datos maestros e INSERT en los borradores) o desactiva orders.enabled"
+		". Por seguridad contable el agente no escribirá pedidos con él: usa un usuario restringido (solo lectura de los datos maestros y creación de borradores) o desactiva orders.enabled"
 }
 
 // IsUnsafeLogin informa si err (o algo que envuelve) es un *UnsafeLoginError.
