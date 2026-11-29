@@ -22,7 +22,8 @@ function cleanup() {
 
 const release = (version: string, active = true) =>
   psql(
-    `insert into public.agent_releases (version, platform, url, sha256, size_bytes, signature, is_active)
+    `delete from public.agent_releases where version = '${version}' and platform = 'windows-amd64';
+     insert into public.agent_releases (version, platform, url, sha256, size_bytes, signature, is_active)
      values ('${version}', 'windows-amd64', 'https://descargas.example.com/erp-agent-${version}.exe', '${SHA}', 1000, '${SIG}', ${active})`,
   );
 
@@ -88,6 +89,7 @@ test.describe("versión del agente y actualización en el panel", () => {
     page,
     request,
   }) => {
+    test.setTimeout(150_000); // dos sondeos de 30 s del panel
     psql(`delete from public.agent_releases where version = '8.1.0'`);
     release("8.0.0");
     expect((await beat(request, "8.0.0", null)).status()).toBe(200);
@@ -97,7 +99,7 @@ test.describe("versión del agente y actualización en el panel", () => {
     // Se publica la 8.1.0: el panel relee la organización cada 30 s (y las releases con ella).
     release("8.1.0");
     await expect(page.getByTestId("agent-outdated")).toHaveText("(disponible v8.1.0)", {
-      timeout: 45_000,
+      timeout: 60_000,
     });
     const alert = page.locator('[data-testid="panel-alert"][data-alert-id="agent-outdated"]');
     await expect(alert).toContainText("El agente local está desactualizado");
@@ -107,8 +109,8 @@ test.describe("versión del agente y actualización en el panel", () => {
 
     // El agente se actualiza: el aviso desaparece sin recargar.
     expect((await beat(request, "8.1.0", "Actualizada de 8.0.0 a 8.1.0")).status()).toBe(200);
-    await expect(page.getByTestId("agent-version")).toContainText("v8.1.0", { timeout: 45_000 });
-    await expect(page.getByTestId("agent-outdated")).toHaveCount(0);
+    await expect(page.getByTestId("agent-outdated")).toHaveCount(0, { timeout: 60_000 });
+    await expect(page.getByTestId("agent-version")).toHaveText("v8.1.0");
     await expect(alert).toHaveCount(0);
     await expect(page.getByTestId("agent-update-note")).toHaveText("Actualizada de 8.0.0 a 8.1.0");
   });
