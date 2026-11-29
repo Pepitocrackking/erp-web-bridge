@@ -167,10 +167,10 @@ export function maskPhone(e164: string): string {
 
 // ---- Plantillas: nombre, idioma y parámetros ------------------------------------------------------------------
 
-/** Nombre de plantilla de Meta: minúsculas, números y guion bajo, hasta 512 caracteres. */
+/** Nombre de plantilla de Meta: minúsculas, números y guion bajo, hasta 255 caracteres (Meta admite 512; PostgreSQL limita las repeticiones de una expresión regular a 255). */
 export const templateNameSchema = z
   .string()
-  .regex(/^[a-z0-9_]{1,512}$/, "Solo minúsculas, números y _");
+  .regex(/^[a-z0-9_]{1,255}$/, "Solo minúsculas, números y _");
 
 /** Código de idioma de WhatsApp: es, es_ES, en_US... */
 export const languageCodeSchema = z
