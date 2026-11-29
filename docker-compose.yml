@@ -117,7 +117,32 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # ---- Sandbox SUPUESTO de Chrystal (Fase 13): PostgreSQL 16 como motor SQL genérico. Perfil `chrystal`.
+  #   NO está validado contra un Chrystal real (ver docs/chrystal.md). Uso: bash scripts/chrystal-sandbox.sh up
+  #   Los scripts de infra/chrystal-sandbox/init/*.sql se ejecutan solo al crear el volumen (orden alfabético).
+  chrystal-db:
+    profiles: ["chrystal"]
+    image: postgres:16-alpine
+    container_name: chrystal-db
+    environment:
+      POSTGRES_USER: chrystal
+      POSTGRES_PASSWORD: "${CHRYSTAL_DB_PASSWORD:-chrystal_demo_2026}"
+      POSTGRES_DB: chrystal_demo
+    ports:
+      - "${CHRYSTAL_HOST_PORT:-15432}:5432"
+    volumes:
+      - chrystal-db-data:/var/lib/postgresql/data
+      - ./infra/chrystal-sandbox/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chrystal -d chrystal_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+
 volumes:
   saint-sql-data:
   odoo-db-data:
   odoo-web-data:
+  chrystal-db-data:
