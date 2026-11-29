@@ -96,6 +96,8 @@ type Options struct {
 	// (ERP, base local y cliente listos) y antes del primer ciclo. El servicio
 	// de Windows lo usa para declararse "en marcha" solo si de verdad arrancó.
 	Ready func()
+	// ConfigPath es el agent.yaml en uso: la autoprueba de un ejecutable nuevo lo necesita.
+	ConfigPath string
 }
 
 // App es el agente armado.
@@ -108,6 +110,7 @@ type App struct {
 	sender *sender.Sender
 	syncer *agentsync.Syncer
 	orders *orders.Processor // nil si el ERP no sabe escribir pedidos o está desactivado
+	upd    *updateRuntime    // nil si la actualización automática está desactivada
 
 	isolationOK bool // el login del ERP ya se verificó: no puede escribir fuera de los borradores
 
@@ -154,6 +157,14 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, opts Options
 	a, err := New(ctx, cfg, log, &closers)
 	if err != nil {
 		return err
+	}
+	if cfg.Update.Enabled && !opts.Once {
+		rt, err := newUpdateRuntime(cfg, a.client, log, opts.ConfigPath)
+		if err != nil {
+			log.Error("actualización automática desactivada: no se pudo preparar", "error", err.Error())
+		} else {
+			a.upd = rt
+		}
 	}
 	log.Info("agente iniciado", "erp", a.erp.Type(), "api", cfg.API.URL,
 		"sync_interval", cfg.Sync.Interval.String(), "reconcile_interval", cfg.Sync.ReconcileInterval.String(),
@@ -272,11 +283,26 @@ func (a *App) loop(ctx context.Context, force bool) error {
 		a.heartbeatLoop(ctx)
 	}()
 
+	var updateReady <-chan struct{}
+	if a.upd != nil {
+		updateReady = a.upd.ready
+		wg.Add(2)
+		go func() { defer wg.Done(); a.upd.run(ctx) }()
+		go func() { defer wg.Done(); a.upd.confirm(ctx) }()
+	}
+
 	t := time.NewTicker(a.cfg.Sync.Interval)
 	defer t.Stop()
 	a.cycle(ctx, force, kick)
 	for {
 		select {
+		case <-updateReady:
+			// Hay un ejecutable nuevo verificado: se detiene todo con limpieza (la cola sigue en disco)
+			// y quien llamó lo intercambia y reinicia.
+			a.log.Info("deteniendo el agente para instalar la actualización")
+			cancel()
+			wg.Wait()
+			return ErrRestartForUpdate
 		case <-ctx.Done():
 			a.log.Info("apagando el agente")
 			wg.Wait()
@@ -307,7 +333,7 @@ func (a *App) heartbeatLoop(ctx context.Context) {
 		}
 		hctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
-		if err := a.client.Heartbeat(hctx, depth, report); err != nil {
+		if err := a.client.Heartbeat(hctx, depth, report, a.updateNote()); err != nil {
 			a.log.Warn("heartbeat fallido", "error", err.Error())
 			return
 		}

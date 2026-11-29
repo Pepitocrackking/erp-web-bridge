@@ -7,6 +7,7 @@ import {
   PANEL_LIST_SIZE,
   agentStatus,
   alertSummary,
+  isOutdated,
   panelAlerts,
   type AlertLevel,
   customerAvailableUsd,
@@ -181,7 +182,15 @@ export function AdminDashboard({
   }, [supabase, orgId, refreshOrg, refreshCustomers]);
 
   const agent = agentStatus(org.lastHeartbeatAt, now);
-  const alerts = panelAlerts({ agent, orders, rateAuto: org.rateAuto, rateBs: org.rateBs });
+  const alerts = panelAlerts({
+    agent,
+    orders,
+    rateAuto: org.rateAuto,
+    rateBs: org.rateBs,
+    agentVersion: org.agentVersion,
+    latestAgentVersion: org.latestAgentVersion,
+    agentUpdateNote: org.agentUpdateNote,
+  });
   const summary = alertSummary(alerts);
   const customerName = useMemo(
     () => new Map(customers.rows.map((c) => [c.id, c.name])),
@@ -305,7 +314,19 @@ export function AdminDashboard({
                 {agent.text}
               </span>
               {org.agentVersion && (
-                <span className="ml-2 text-xs text-slate-500">v{org.agentVersion}</span>
+                <span data-testid="agent-version" className="ml-2 text-xs text-slate-500">
+                  v{org.agentVersion}
+                  {isOutdated(org.agentVersion, org.latestAgentVersion) && (
+                    <span data-testid="agent-outdated" className="ml-1 text-amber-700">
+                      (disponible v{org.latestAgentVersion})
+                    </span>
+                  )}
+                </span>
+              )}
+              {org.agentUpdateNote && (
+                <p data-testid="agent-update-note" className="mt-1 text-xs text-slate-600">
+                  {org.agentUpdateNote}
+                </p>
               )}
             </dd>
           </div>

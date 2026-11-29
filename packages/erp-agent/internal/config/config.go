@@ -6,6 +6,7 @@ package config
 
 import (
 	"bytes"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -26,6 +27,7 @@ type Config struct {
 	Store     Store     `yaml:"store"`
 	Heartbeat Heartbeat `yaml:"heartbeat"`
 	Orders    Orders    `yaml:"orders"`
+	Update    Update    `yaml:"update"`
 	Log       Log       `yaml:"log"`
 }
 
@@ -77,6 +79,18 @@ type Orders struct {
 	Limit   int  `yaml:"limit"` // pedidos pendientes que se piden por ciclo (1 a 500)
 }
 
+// Update: actualización automática (desactivada por defecto). El agente solo instala ejecutables
+// firmados con la clave privada que corresponde a PublicKey (scripts/agent-release.mjs).
+type Update struct {
+	Enabled       bool          `yaml:"enabled"`
+	PublicKey     string        `yaml:"public_key"`     // Ed25519 en base64 (32 bytes); obligatoria si enabled
+	CheckInterval time.Duration `yaml:"check_interval"` // cada cuánto se consulta el manifiesto
+	Dir           string        `yaml:"dir"`            // estado y descargas; vacío = carpeta "update" junto al ejecutable
+	ConfirmAfter  time.Duration `yaml:"confirm_after"`  // cuánto debe funcionar la versión nueva para darla por buena
+	MaxAttempts   int           `yaml:"max_attempts"`   // arranques de la versión nueva antes de revertir (1 a 10)
+	MaxSizeMB     int           `yaml:"max_size_mb"`    // tamaño máximo del ejecutable (1 a 200)
+}
+
 // Log: nivel, formato y destino de los logs. Sin File van a stderr; con File
 // van a ese archivo (con rotación por tamaño) y, en consola, también a stderr.
 // Un servicio de Windows no tiene stderr: allí File es obligatorio en la
@@ -97,6 +111,7 @@ func Defaults() Config {
 		Store:     Store{Path: "agent.db"},
 		Heartbeat: Heartbeat{Interval: time.Minute},
 		Orders:    Orders{Enabled: true, Limit: 50},
+		Update:    Update{CheckInterval: 6 * time.Hour, ConfirmAfter: time.Minute, MaxAttempts: 2, MaxSizeMB: 100},
 		Log:       Log{Level: "info", Format: "json", MaxSizeMB: 10, MaxBackups: 5},
 	}
 }
@@ -115,6 +130,7 @@ func Load(path string) (*Config, error) {
 	dir := filepath.Dir(path)
 	cfg.Store.Path = rel(dir, cfg.Store.Path)
 	cfg.Log.File = rel(dir, cfg.Log.File)
+	cfg.Update.Dir = rel(dir, cfg.Update.Dir)
 	if cfg.ERP.Saint.MappingFile != "" {
 		cfg.ERP.Saint.MappingFile = rel(dir, cfg.ERP.Saint.MappingFile)
 	}
@@ -196,6 +212,23 @@ func (c *Config) Validate() error {
 	}
 	if c.Orders.Limit < 1 || c.Orders.Limit > 500 {
 		bad("orders.limit debe estar entre 1 y 500 (es %d)", c.Orders.Limit)
+	}
+	if c.Update.Enabled {
+		if _, err := base64.StdEncoding.DecodeString(strings.TrimSpace(c.Update.PublicKey)); err != nil || len(strings.TrimSpace(c.Update.PublicKey)) != 44 {
+			bad("update.public_key debe ser una clave Ed25519 en base64 (44 caracteres; la imprime scripts/agent-release.mjs keygen)")
+		}
+		if c.Update.CheckInterval < 10*time.Second {
+			bad("update.check_interval debe ser de al menos 10s (es %s)", c.Update.CheckInterval)
+		}
+		if c.Update.ConfirmAfter < 5*time.Second {
+			bad("update.confirm_after debe ser de al menos 5s (es %s)", c.Update.ConfirmAfter)
+		}
+		if c.Update.MaxAttempts < 1 || c.Update.MaxAttempts > 10 {
+			bad("update.max_attempts debe estar entre 1 y 10 (es %d)", c.Update.MaxAttempts)
+		}
+		if c.Update.MaxSizeMB < 1 || c.Update.MaxSizeMB > 200 {
+			bad("update.max_size_mb debe estar entre 1 y 200 (es %d)", c.Update.MaxSizeMB)
+		}
 	}
 	if strings.TrimSpace(c.Store.Path) == "" {
 		bad("store.path es obligatoria")

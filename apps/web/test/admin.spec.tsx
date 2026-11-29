@@ -9,6 +9,7 @@ import {
   mergeById,
   orderErrorText,
   intervalLabel,
+  isOutdated,
   orderStatusLabel,
   parseRateAutoForm,
   parseRateInput,
@@ -385,5 +386,89 @@ describe("tasa automática (BCV) en el panel", () => {
     expect(refreshRateAutoOutcome(403, null).error).toMatch(/administrador/);
     expect(refreshRateAutoOutcome(429, null).error).toMatch(/Espera/);
     expect(refreshRateAutoOutcome(201, null).error).toMatch(/inesperada/);
+  });
+});
+
+describe("versión del agente y actualización (Fase 11)", () => {
+  const online = { level: "online", text: "Conectado" } as const;
+
+  it("isOutdated: solo si se conocen las dos versiones y la publicada es mayor", () => {
+    expect(isOutdated("1.0.0", "2.0.0")).toBe(true);
+    expect(isOutdated("1.9.0", "1.10.0")).toBe(true); // compara números, no texto
+    expect(isOutdated("2.0.0-rc.1", "2.0.0")).toBe(true);
+    expect(isOutdated("2.0.0", "2.0.0")).toBe(false);
+    expect(isOutdated("3.0.0", "2.0.0")).toBe(false);
+    expect(isOutdated(null, "2.0.0")).toBe(false);
+    expect(isOutdated("1.0.0", null)).toBe(false);
+    expect(isOutdated(undefined, undefined)).toBe(false);
+  });
+
+  it("isOutdated no falla con una versión que no es semver (compilación de desarrollo)", () => {
+    expect(isOutdated("dev", "2.0.0")).toBe(false);
+    expect(isOutdated("0.0.0-dev", "0.0.1")).toBe(true);
+  });
+
+  it("agente desactualizado: aviso con las dos versiones", () => {
+    const alerts = panelAlerts({
+      agent: online,
+      orders: [],
+      agentVersion: "1.0.0",
+      latestAgentVersion: "2.0.0",
+    });
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toMatchObject({ id: "agent-outdated", level: "warning" });
+    expect(alerts[0]!.detail).toContain("1.0.0");
+    expect(alerts[0]!.detail).toContain("2.0.0");
+  });
+
+  it("al día o sin releases no hay aviso", () => {
+    expect(
+      panelAlerts({
+        agent: online,
+        orders: [],
+        agentVersion: "2.0.0",
+        latestAgentVersion: "2.0.0",
+      }),
+    ).toEqual([]);
+    expect(
+      panelAlerts({ agent: online, orders: [], agentVersion: "1.0.0", latestAgentVersion: null }),
+    ).toEqual([]);
+  });
+
+  it("una actualización rechazada, revertida o fallida es una alerta con el texto del agente", () => {
+    for (const note of [
+      "Actualización 2.0.0 rechazada: el SHA-256 del ejecutable descargado no coincide",
+      "Revertida a 1.0.0: la versión 2.0.1 no arrancó (2 intentos)",
+      "No se pudo instalar la actualización 2.0.0: acceso denegado",
+    ]) {
+      const alerts = panelAlerts({ agent: online, orders: [], agentUpdateNote: note });
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toMatchObject({
+        id: "agent-update-problem",
+        level: "warning",
+        detail: note,
+      });
+    }
+  });
+
+  it("las notas normales («Actualizada de X a Y», «lista») no son alertas", () => {
+    for (const note of [
+      "Actualizada de 1.0.0 a 2.0.0",
+      "Actualización 2.0.0 lista: se instalará en el próximo reinicio seguro",
+      "Actualizando de 1.0.0 a 2.0.0",
+    ]) {
+      expect(panelAlerts({ agent: online, orders: [], agentUpdateNote: note })).toEqual([]);
+    }
+  });
+
+  it("cuenta como alerta que pide atención en el resumen de la cabecera", () => {
+    const alerts = panelAlerts({
+      agent: online,
+      orders: [],
+      agentVersion: "1.0.0",
+      latestAgentVersion: "2.0.0",
+      agentUpdateNote: "Revertida a 1.0.0: la versión 2.0.1 no arrancó (2 intentos)",
+    });
+    expect(alertSummary(alerts)).toEqual({ count: 2, level: "warning", label: "2 alertas" });
   });
 });

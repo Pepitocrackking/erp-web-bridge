@@ -11,6 +11,7 @@ import (
 
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/agent"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/config"
+	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/update"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/winsvc"
 )
 
@@ -111,12 +112,23 @@ func installOptions(name, cfgPath, account, password string) (winsvc.InstallOpti
 	if err != nil {
 		return winsvc.InstallOptions{}, fmt.Errorf("la configuración no es válida, no se instala nada:\n%w", err)
 	}
+	dirs := dataDirs(cfg)
+	if cfg.Update.Enabled {
+		// La actualización automática renombra el ejecutable y descarga junto a él: la cuenta del
+		// servicio necesita poder modificar esa carpeta. Instala el agente en una carpeta propia.
+		if exe, err := update.CurrentExe(); err == nil {
+			dirs = append(dirs, filepath.Dir(exe))
+			if cfg.Update.Dir != "" {
+				dirs = append(dirs, cfg.Update.Dir)
+			}
+		}
+	}
 	return winsvc.InstallOptions{
 		Name:       name,
 		ConfigPath: abs,
 		Account:    account,
 		Password:   password,
-		DataDirs:   dataDirs(cfg),
+		DataDirs:   dirs,
 	}, nil
 }
 
@@ -163,7 +175,28 @@ func runAsService(name, cfgPath string) error {
 		defer closer.Close()
 		log := agent.NewLogger(w, cfg.Log)
 		log.Info("servicio iniciando", "config", cfgPath, "log", cfg.Log.File)
-		err = agent.Run(ctx, cfg, log, agent.Options{Ready: ready})
+		// Una versión nueva a prueba cuenta este arranque; si ya agotó sus intentos, se revierte y
+		// se termina con error para que el SCM arranque la anterior.
+		if rolledBack, uerr := startupUpdate(cfg, log); rolledBack || uerr != nil {
+			if uerr != nil {
+				log.Error("actualización: no se pudo revertir", "error", uerr.Error())
+				return uerr
+			}
+			return readyThenFail(ready, errors.New("la versión nueva no arrancó: se restauró la anterior"))
+		}
+		if ferr := failOnStartHook(); ferr != nil {
+			log.Error("el agente no pudo arrancar", "error", ferr.Error())
+			return readyThenFail(ready, ferr)
+		}
+		err = agent.Run(ctx, cfg, log, agent.Options{Ready: ready, ConfigPath: cfgPath})
+		if errors.Is(err, agent.ErrRestartForUpdate) {
+			from, to, aerr := applyUpdate(cfg, log)
+			if aerr != nil {
+				return aerr
+			}
+			// Terminar con error hace que el SCM aplique la recuperación y arranque el ejecutable nuevo.
+			return fmt.Errorf("actualizado de %s a %s: %w", from, to, errUpdateRestart)
+		}
 		if err != nil && !errors.Is(err, context.Canceled) {
 			log.Error("el agente terminó con error", "error", err.Error())
 			return err

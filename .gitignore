@@ -25,3 +25,5 @@ playwright-report/
 
 # Estado local de `pnpm demo` (PIDs, logs, configuración y binario del agente de demostración)
 .demo/
+.agent-keys/
+*.key
