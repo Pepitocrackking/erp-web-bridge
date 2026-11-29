@@ -52,6 +52,20 @@ export function ProductCard({ item, buyerId }: { item: CatalogItem; buyerId?: st
             {item.stock.text}
           </span>
         </div>
+        {item.tiers.length > 0 && (
+          <ul
+            data-testid="tier-list"
+            aria-label={`Precios por volumen de ${item.name}`}
+            className="rounded bg-slate-50 p-2 text-xs text-slate-700"
+          >
+            {item.tiers.map((t) => (
+              <li key={t.minQuantity} data-testid="tier-item">
+                Desde {String(t.minQuantity).replace(".", ",")} unidades:{" "}
+                <strong>{formatUsd(t.priceUsd)}</strong> c/u
+              </li>
+            ))}
+          </ul>
+        )}
         {buyerId && (
           <AddToCart
             userId={buyerId}

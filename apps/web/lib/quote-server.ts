@@ -48,7 +48,7 @@ export async function fetchQuote(
     const { data, error } = await supabase
       .from("products")
       .select(
-        "id, erp_sku, name, description, category, image_urls, price_usd, stock, product_prices(price_usd)",
+        "id, erp_sku, name, description, category, image_urls, price_usd, stock, product_prices(price_usd), product_price_tiers(min_quantity, price_usd)",
       )
       .eq("org_id", membership.orgId)
       .eq("is_active", true)

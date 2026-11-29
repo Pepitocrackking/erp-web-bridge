@@ -1,6 +1,13 @@
-import { lineTotalUsd, sumUsd, usdToBs } from "@erp-web-bridge/shared-types";
+import {
+  formatUsd,
+  lineTotalUsd,
+  sumUsd,
+  usdToBs,
+  type NextTier,
+  type PriceSource,
+} from "@erp-web-bridge/shared-types";
 import type { CartItem } from "./cart";
-import { toCatalogItem, type ProductRow } from "./catalog";
+import { resolveRowPrice, type ProductRow } from "./catalog";
 
 export interface CreditInfo {
   limitUsd: number;
@@ -16,6 +23,12 @@ export interface QuoteLine {
   quantity: number;
   unitUsd: number;
   unitBs: number;
+  /** De dónde sale el unitario: precio base, lista del comprador o tramo por volumen. */
+  priceSource: PriceSource;
+  /** Precio unitario sin el tramo (lista o base): con `unitUsd` da el ahorro por volumen. */
+  listUnitUsd: number;
+  /** Siguiente tramo por alcanzar y cuántas unidades faltan; null si no hay o ya está en el último. */
+  nextTier: NextTier | null;
   lineUsd: number;
   lineBs: number;
   /** Aviso (no bloqueante) si se pide más de lo que hay en existencia. */
@@ -63,15 +76,19 @@ export function buildQuote(input: {
       unavailableSkus.push(item.sku);
       continue;
     }
-    const product = toCatalogItem(row, "customer", input.rateBs);
-    const lineUsd = lineTotalUsd(product.priceUsd, item.quantity);
+    // Mismo motor que la API: lista del comprador + tramo por volumen para ESTA cantidad.
+    const price = resolveRowPrice("customer", row, item.quantity);
+    const lineUsd = lineTotalUsd(price.unitPriceUsd, item.quantity);
     const stock = Number(row.stock);
     lines.push({
       sku: item.sku,
-      name: product.name,
+      name: row.name,
       quantity: item.quantity,
-      unitUsd: product.priceUsd,
-      unitBs: product.priceBs,
+      unitUsd: price.unitPriceUsd,
+      unitBs: usdToBs(price.unitPriceUsd, input.rateBs),
+      priceSource: price.source,
+      listUnitUsd: price.listPriceUsd,
+      nextTier: price.nextTier,
       lineUsd,
       lineBs: usdToBs(lineUsd, input.rateBs),
       stockWarning:
@@ -94,5 +111,30 @@ export function buildQuote(input: {
     credit: input.credit,
     exceedsCredit: overCents > 0,
     overByUsd: Math.max(overCents, 0) / 100,
+  };
+}
+
+const qtyText = (n: number) => String(n).replace(".", ",");
+
+export interface TierNotes {
+  /** «Precio por volumen: ahorras $ X por unidad» cuando ya se aplica un tramo. */
+  applied: string | null;
+  /** «Compra N más y paga $ X c/u» cuando falta poco para el siguiente tramo. */
+  next: string | null;
+}
+
+/** Textos que explican el tramo de una línea del carrito y cuánto falta para el siguiente. */
+export function tierNotes(line: QuoteLine): TierNotes {
+  const savingCents = Math.round(line.listUnitUsd * 100) - Math.round(line.unitUsd * 100);
+  return {
+    applied:
+      line.priceSource === "tier" && savingCents > 0
+        ? `Precio por volumen: ahorras ${formatUsd(savingCents / 100)} por unidad`
+        : line.priceSource === "tier"
+          ? "Precio por volumen aplicado"
+          : null,
+    next: line.nextTier
+      ? `Compra ${qtyText(line.nextTier.missingQuantity)} más y paga ${formatUsd(line.nextTier.priceUsd)} c/u`
+      : null,
   };
 }

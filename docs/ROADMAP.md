@@ -188,16 +188,16 @@ Rama: `phase-9/bcv-rate`
 ## Fase 10: Precios escalonados y listas de precios
 Rama: `phase-10/tiered-pricing`
 
-- [ ] **10.1** Modelo: tramos de precio por volumen (`product_price_tiers`) y asignación de lista a cliente, con RLS y pruebas.
-- [ ] **10.2** Motor de precios único en `shared-types` (lista del cliente + tramo por cantidad) usado por la API como autoridad.
-- [ ] **10.3** El carrito y la creación de pedidos cotizan con el motor; el pedido guarda el precio aplicado por línea.
-- [ ] **10.4** Panel: gestión de listas, tramos y asignación de listas a clientes.
-- [ ] **10.5** Catálogo y carrito muestran el precio por tramo y cuánto falta para el siguiente.
+- [x] **10.1** Modelo: tramos de precio por volumen (`product_price_tiers`) y asignación de lista a cliente, con RLS y pruebas.
+- [x] **10.2** Motor de precios único en `shared-types` (lista del cliente + tramo por cantidad) usado por la API como autoridad.
+- [x] **10.3** El carrito y la creación de pedidos cotizan con el motor; el pedido guarda el precio aplicado por línea.
+- [x] **10.4** Panel: gestión de listas, tramos y asignación de listas a clientes.
+- [x] **10.5** Catálogo y carrito muestran el precio por tramo y cuánto falta para el siguiente.
 
 ### Gate 10
-- [ ] E2E: dos clientes con listas distintas ven y pagan precios distintos; un tramo de volumen cambia el total.
-- [ ] La API recalcula y rechaza un precio manipulado desde el cliente.
-- [ ] RLS: un cliente no ve listas ni tramos ajenos.
+- [x] E2E: dos clientes con listas distintas ven y pagan precios distintos; un tramo de volumen cambia el total.
+- [x] La API recalcula y rechaza un precio manipulado desde el cliente.
+- [x] RLS: un cliente no ve listas ni tramos ajenos.
 
 ---
 

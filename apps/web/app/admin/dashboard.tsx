@@ -222,6 +222,11 @@ export function AdminDashboard({
               Solicitudes de acceso
             </Link>
           )}
+          {canSetRate && (
+            <Link href="/admin/precios" className="underline">
+              Precios y listas
+            </Link>
+          )}
           <Link href="/catalogo" className="underline">
             Catálogo
           </Link>

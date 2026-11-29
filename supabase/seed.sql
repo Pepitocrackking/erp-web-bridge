@@ -106,6 +106,19 @@ JOIN public.price_lists l ON l.org_id = p.org_id AND l.code IN ('L2', 'L3')
 WHERE p.org_id = 'b0000000-0000-4000-8000-00000000000a'
 ON CONFLICT DO NOTHING;
 
+-- Tramos por volumen de A (Fase 10), para los 10 primeros productos y las tres listas:
+-- desde 10 unidades -5 % y desde 50 unidades -10 % sobre el precio de la lista.
+INSERT INTO public.product_price_tiers (org_id, product_id, price_list_id, min_quantity, price_usd)
+SELECT p.org_id, p.id, l.id, t.min_quantity,
+       round((coalesce(pp.price_usd, p.price_usd) * (1 - t.discount))::numeric, 2)
+FROM public.products p
+JOIN public.price_lists l ON l.org_id = p.org_id
+LEFT JOIN public.product_prices pp ON pp.product_id = p.id AND pp.price_list_id = l.id
+CROSS JOIN (VALUES (10, 0.05), (50, 0.10)) AS t (min_quantity, discount)
+WHERE p.org_id = 'b0000000-0000-4000-8000-00000000000a'
+  AND p.erp_sku IN ('P00001','P00002','P00003','P00004','P00005','P00006','P00007','P00008','P00009','P00010')
+ON CONFLICT DO NOTHING;
+
 -- ---------------------------------------------------------------------------
 -- Clientes B2B (algunos cerca o por encima de su límite de crédito)
 -- ---------------------------------------------------------------------------

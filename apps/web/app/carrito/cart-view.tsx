@@ -3,7 +3,7 @@
 import { formatBs, formatUsd } from "@erp-web-bridge/shared-types";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import type { Quote } from "../../lib/quote";
+import { tierNotes, type Quote } from "../../lib/quote";
 import type { OrderFailure } from "../../lib/orders";
 import { useCart } from "../../lib/use-cart";
 import { placeOrder, quoteCart, type PlacedOrder } from "./actions";
@@ -151,6 +151,29 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
                 {formatUsd(line.unitUsd)}
                 <br />
                 <span className="text-xs text-slate-600">{formatBs(line.unitBs)}</span>
+                {(() => {
+                  const notes = tierNotes(line);
+                  return (
+                    <>
+                      {notes.applied && (
+                        <p
+                          data-testid={`tier-applied-${line.sku}`}
+                          className="mt-1 text-xs text-emerald-700"
+                        >
+                          {notes.applied}
+                        </p>
+                      )}
+                      {notes.next && (
+                        <p
+                          data-testid={`tier-next-${line.sku}`}
+                          className="mt-1 text-xs text-sky-700"
+                        >
+                          {notes.next}
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
               </td>
               <td>
                 <input

@@ -11,7 +11,7 @@ import {
 
 // Comprador del seed: cliente C00001 (lista Mayorista, -10 %), límite $ 5.000, deuda $ 1.200,50 y un
 // pedido pendiente de $ 25 -> crédito disponible inicial $ 3.774,50 (baja con cada pedido que se haga).
-// P00001 cuesta $ 4,23 en su lista (Bs. 154,40 con la tasa 36,50).
+// P00001 cuesta $ 4,23 en su lista y $ 4,02 desde 10 unidades (tramo de Fase 10); Bs. 154,40 con la tasa 36,50.
 
 async function addToCart(page: Page, sku: string, name: string, quantity: number) {
   await page.getByRole("searchbox", { name: "Buscar productos" }).fill(sku);
@@ -45,25 +45,25 @@ test.describe("carrito y pedidos", () => {
     await expect(page.getByTestId("cart-count")).toHaveText("(2)");
     await openCart(page);
 
-    // 10 x 4,23 = 42,30
-    await expect(page.getByTestId("line-usd-P00001")).toHaveText("$ 42,30");
+    // 10 unidades ya alcanzan el primer tramo: 10 x 4,02 = 40,20
+    await expect(page.getByTestId("line-usd-P00001")).toHaveText("$ 40,20");
     const total = money(await page.getByTestId("total-usd").textContent());
     const bs = money(await page.getByTestId("total-bs").textContent());
-    expect(total).toBeGreaterThan(42.3);
+    expect(total).toBeGreaterThan(40.2);
     expect(bs).toBeCloseTo(total * 36.5, 1);
 
     // Cambiar la cantidad recalcula; sale al perder el foco.
     await page.getByLabel("Cantidad de Producto demo 1").fill("20");
     await page.getByLabel("Cantidad de Producto demo 1").blur();
-    await expect(page.getByTestId("line-usd-P00001")).toHaveText("$ 84,60");
+    await expect(page.getByTestId("line-usd-P00001")).toHaveText("$ 80,40");
 
     await page.getByRole("button", { name: "Quitar Producto demo 2" }).click();
     await expect(page.getByTestId("line-P00002")).toHaveCount(0);
-    await expect(page.getByTestId("total-usd")).toHaveText("$ 84,60");
+    await expect(page.getByTestId("total-usd")).toHaveText("$ 80,40");
 
     // El carrito sobrevive a recargar la página.
     await page.reload();
-    await expect(page.getByTestId("line-usd-P00001")).toHaveText("$ 84,60");
+    await expect(page.getByTestId("line-usd-P00001")).toHaveText("$ 80,40");
 
     await page.getByRole("button", { name: "Vaciar carrito" }).click();
     await expect(page.getByText("Tu carrito está vacío.")).toBeVisible();
@@ -75,13 +75,13 @@ test.describe("carrito y pedidos", () => {
     await loginAndOpenCatalog(page, USERS.customer);
     await addToCart(page, "P00001", "Producto demo 1", 10);
     await openCart(page);
-    await expect(page.getByTestId("total-usd")).toHaveText("$ 42,30");
+    await expect(page.getByTestId("total-usd")).toHaveText("$ 40,20");
     const before = money(await page.getByTestId("credit-available").textContent());
 
     await page.getByLabel(/^Notas para el proveedor/).fill("Entregar por la tarde");
     await page.getByRole("button", { name: "Confirmar pedido" }).click();
     await expect(page.getByRole("heading", { name: "Pedido recibido" })).toBeVisible();
-    await expect(page.getByTestId("placed-total")).toHaveText("Total: $ 42,30 · Bs. 1.543,95");
+    await expect(page.getByTestId("placed-total")).toHaveText("Total: $ 40,20 · Bs. 1.467,30");
     await expect(page.getByTestId("placed-id")).toHaveText(/^[0-9a-f]{8}$/);
 
     // El carrito quedó vacío y el crédito disponible bajó exactamente el total del pedido.
@@ -90,7 +90,7 @@ test.describe("carrito y pedidos", () => {
     await addToCart(page, "P00001", "Producto demo 1", 1);
     await openCart(page);
     const after = money(await page.getByTestId("credit-available").textContent());
-    expect(after).toBeCloseTo(before - 42.3, 2);
+    expect(after).toBeCloseTo(before - 40.2, 2);
   });
 
   test("un pedido que supera el límite de crédito no se puede enviar", async ({ page }) => {

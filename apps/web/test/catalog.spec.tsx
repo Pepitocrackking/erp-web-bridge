@@ -104,6 +104,24 @@ describe("toCatalogItem", () => {
     expect(toCatalogItem(row, "admin", 36.5)).toMatchObject({ priceUsd: 10, priceBs: 365 });
   });
 
+  it("el comprador ve sus tramos ordenados con Bs; el personal no ve tramos", () => {
+    const tiered = {
+      ...row,
+      product_price_tiers: [
+        { min_quantity: 50, price_usd: 7 },
+        { min_quantity: 10, price_usd: 8.5 },
+      ],
+    };
+    expect(toCatalogItem(tiered, "customer", 36.5).tiers).toEqual([
+      { minQuantity: 10, priceUsd: 8.5, priceBs: 310.25 },
+      { minQuantity: 50, priceUsd: 7, priceBs: 255.5 },
+    ]);
+    // el precio mostrado sigue siendo el de la lista (1 unidad no alcanza ningún tramo)
+    expect(toCatalogItem(tiered, "customer", 36.5).priceUsd).toBe(9);
+    expect(toCatalogItem(tiered, "admin", 36.5).tiers).toEqual([]);
+    expect(toCatalogItem(tiered, "admin", 36.5).priceUsd).toBe(10);
+  });
+
   it("sin imagen, imageUrl es null", () => {
     expect(toCatalogItem({ ...row, image_urls: [] }, "customer", 36.5).imageUrl).toBeNull();
   });

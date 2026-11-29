@@ -182,6 +182,82 @@ describe("pedidos (Postgres real)", () => {
       expect(res.body.total_usd).toBe(90);
     });
 
+    it("aplica el tramo por volumen de la lista del cliente y guarda el precio aplicado por línea", async () => {
+      await pool.query("UPDATE public.b2b_customers SET price_list_id = $2 WHERE id = $1", [
+        cust.customerId,
+        mayorListId,
+      ]);
+      await pool.query(
+        `INSERT INTO public.product_price_tiers (org_id, product_id, price_list_id, min_quantity, price_usd)
+         SELECT $1, id, $2, t.min, t.price
+           FROM public.products, (VALUES (10, 7), (50, 6.25)) AS t(min, price)
+          WHERE org_id = $1 AND erp_sku = 'LIST'`,
+        [a.orgId, mayorListId],
+      );
+      const under = await order([{ sku: "LIST", quantity: 9 }]).expect(201);
+      expect(under.body.items).toEqual([{ sku: "LIST", quantity: 9, unit_price_usd: 8 }]);
+      expect(under.body.total_usd).toBe(72);
+
+      const mid = await order([{ sku: "LIST", quantity: 10 }]).expect(201);
+      expect(mid.body.items).toEqual([{ sku: "LIST", quantity: 10, unit_price_usd: 7 }]);
+      expect(mid.body.total_usd).toBe(70);
+
+      const top = await order([
+        { sku: "LIST", quantity: 50 },
+        { sku: "P1", quantity: 1 },
+      ]).expect(201);
+      expect(top.body.items).toEqual([
+        { sku: "LIST", quantity: 50, unit_price_usd: 6.25 },
+        { sku: "P1", quantity: 1, unit_price_usd: 10 },
+      ]);
+      expect(top.body.total_usd).toBe(322.5);
+
+      // lo guardado en la base es lo mismo que se devolvió
+      const stored = (await dbOrders(a.orgId)).map((o) => o.items);
+      expect(stored).toContainEqual([{ sku: "LIST", quantity: 10, unit_price_usd: 7 }]);
+    });
+
+    it("los tramos son de la lista: un cliente sin lista o con otra lista paga sin ellos", async () => {
+      await pool.query(
+        `INSERT INTO public.product_price_tiers (org_id, product_id, price_list_id, min_quantity, price_usd)
+         SELECT $1, id, $2, 10, 1 FROM public.products WHERE org_id = $1 AND erp_sku = 'LIST'`,
+        [a.orgId, mayorListId],
+      );
+      const noList = await order([{ sku: "LIST", quantity: 10 }]).expect(201);
+      expect(noList.body.items[0].unit_price_usd).toBe(10);
+
+      const other = await pool.query<{ id: string }>(
+        "INSERT INTO public.price_lists (org_id, code, name) VALUES ($1, 'OTRA', 'Otra') RETURNING id",
+        [a.orgId],
+      );
+      await pool.query("UPDATE public.b2b_customers SET price_list_id = $2 WHERE id = $1", [
+        cust.customerId,
+        other.rows[0]!.id,
+      ]);
+      const otherList = await order([{ sku: "LIST", quantity: 10 }]).expect(201);
+      expect(otherList.body.items[0].unit_price_usd).toBe(10);
+    });
+
+    it("el tramo cambia el total que se compara con el crédito", async () => {
+      await pool.query("UPDATE public.b2b_customers SET price_list_id = $2 WHERE id = $1", [
+        cust.customerId,
+        mayorListId,
+      ]);
+      await pool.query(
+        `INSERT INTO public.product_price_tiers (org_id, product_id, price_list_id, min_quantity, price_usd)
+         SELECT $1, id, $2, 10, 7 FROM public.products WHERE org_id = $1 AND erp_sku = 'LIST'`,
+        [a.orgId, mayorListId],
+      );
+      await setDebt(cust.customerId, 0, 70);
+      // 10 unidades a 7 = 70: justo el límite. Sin el tramo serían 80 y se rechazaría.
+      await order([{ sku: "LIST", quantity: 10 }]).expect(201);
+      await setStatus((await dbOrders(a.orgId))[0]!.id, "cancelled");
+      // 9 unidades no llegan al tramo: 9 x 8 = 72 > 70, se rechaza por crédito.
+      const res = await order([{ sku: "LIST", quantity: 9 }]).expect(422);
+      expect(res.body.code).toBe("credit_limit_exceeded");
+      expect(res.body.order_total_usd).toBe(72);
+    });
+
     it("suma con exactitud decimal (sin errores de coma flotante)", async () => {
       const res = await order([
         { sku: "D1", quantity: 1 },
