@@ -4,8 +4,8 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
 
 ## Posición
 - **Fase actual:** **Fase 10: Precios escalonados y listas de precios**, rama `phase-10/tiered-pricing` (creada desde `main`, sin push). Fase 9 cerrada y fusionada (PR #10, CI en verde, 2026-11-27). El usuario pidió hacer **todo el backlog v1** (fases 9 a 15 del ROADMAP).
-- **Última tarea completada:** 10.1 (migración `20261127000200_price_tiers.sql`: `product_price_tiers` con RLS, seed de tramos y 7 pruebas de RLS nuevas; RLS 64).
-- **Estado:** siguiente, la tarea 10.2 (motor de precios único en `shared-types`).
+- **Última tarea completada:** 10.2 (motor `resolveUnitPrice` en `packages/shared-types/src/pricing.ts`, 14 pruebas; `apps/api/src/pricing/` con `PricingService.priceLines(db, orgId, priceListId, items)` que carga base, lista y tramos y llama al motor, prueba de integración `test/pricing.int.spec.ts`; falta importar `PricingModule` en `OrdersModule` = tarea 10.3). Antes, 10.1 (migración `20261127000200_price_tiers.sql`: `product_price_tiers` con RLS, seed de tramos y 7 pruebas de RLS nuevas; RLS 64).
+- **Estado:** siguiente, la tarea 10.3 (el carrito y la creación de pedidos cotizan con el motor; el pedido guarda el precio aplicado por línea). **El usuario autorizó (2026-11-29) a no preguntar nunca y usar siempre la opción recomendada, y a pasar solo a la fase siguiente al cerrar esta (Fase 11 y así hasta la 15).**
 - **Decisiones de la Fase 10 (2026-11-27, ya resueltas):** (1) listas y tramos se gestionan solo en el panel; el agente Go sigue sincronizando solo `products.price_usd`. (2) Los tramos pertenecen a una lista: gana el tramo de mayor `min_quantity` que no pase de la cantidad; si la lista no tiene tramos para ese producto, precio de la lista (`product_prices`) y, en su defecto, el base. Cliente sin lista = precio base sin tramos (RLS tampoco le deja leer la lista por defecto). La asignación cliente→lista ya existía (`b2b_customers.price_list_id`, UPDATE solo a admins).
 
 ### Relevo para la tarea 10.1 (precios)
