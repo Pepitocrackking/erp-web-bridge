@@ -87,6 +87,7 @@ describe("documentación OpenAPI", () => {
         "GET /v1/orgs/{orgId}/exchange-rate/auto",
         "PUT /v1/orgs/{orgId}/exchange-rate/auto",
         "POST /v1/orgs/{orgId}/exchange-rate/auto/refresh",
+        "GET /v1/orgs/{orgId}/notifications/status",
         "POST /v1/orgs/{orgId}/orders",
         "GET /v1/orders/pending",
         "POST /v1/orders/{orderId}/confirm",
@@ -123,6 +124,7 @@ describe("documentación OpenAPI", () => {
       "/v1/orgs/{orgId}/exchange-rate/history",
       "/v1/orgs/{orgId}/exchange-rate/auto",
       "/v1/orgs/{orgId}/exchange-rate/auto/refresh",
+      "/v1/orgs/{orgId}/notifications/status",
       "/v1/orgs/{orgId}/orders",
       "/v1/orgs/{orgId}/orders/{orderId}/retry",
     ];

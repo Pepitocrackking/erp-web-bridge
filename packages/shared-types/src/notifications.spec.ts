@@ -56,7 +56,7 @@ describe("plantillas de WhatsApp", () => {
 
   it("templateSpec busca por clave y renderTemplateBody pone los parámetros", () => {
     const t = templateSpec("order_received_staff")!;
-    expect(renderTemplateBody(t, ["Bodega Uno", "A1B2C3D4", "USD 12,30"])).toBe(
+    expect(renderTemplateBody(t, ["Bodega Uno", "A1B2C3D4", "$ 12,30"])).toBe(
       "Nuevo pedido A1B2C3D4 de Bodega Uno por USD 12,30.",
     );
     expect(templateSpec("nope")).toBeUndefined();

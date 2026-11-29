@@ -222,3 +222,14 @@ export type NotificationTemplateSetting = z.infer<typeof notificationTemplateSet
 export function shortOrderId(orderId: string): string {
   return orderId.replace(/-/g, "").slice(0, 8).toUpperCase();
 }
+
+/** Estado del proveedor de avisos que ve el panel (sin secretos). */
+export const notificationProviderStatusSchema = z.object({
+  /** Canal: whatsapp_cloud. */
+  channel: z.string(),
+  /** false si la API no tiene credenciales: los avisos esperan en la cola. */
+  configured: z.boolean(),
+  /** Servidor al que se envía (graph.facebook.com, o el simulador en pruebas). */
+  host: z.string(),
+});
+export type NotificationProviderStatus = z.infer<typeof notificationProviderStatusSchema>;

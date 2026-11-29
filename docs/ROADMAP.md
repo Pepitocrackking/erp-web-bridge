@@ -248,8 +248,8 @@ Rama: `phase-13/chrystal-adapter`
 Rama: `phase-14/whatsapp`
 
 - [x] **14.1** Puerto `Notifier` con proveedor WhatsApp Cloud API de Meta, plantillas y simulador local para pruebas.
-- [ ] **14.2** Eventos: pedido recibido, enviado al ERP, rechazado, acceso aprobado y agente sin conexión.
-- [ ] **14.3** Preferencias: teléfono del cliente con consentimiento y destinatarios del personal; cola con reintentos.
+- [x] **14.2** Eventos: pedido recibido, enviado al ERP, rechazado, acceso aprobado y agente sin conexión.
+- [x] **14.3** Preferencias: teléfono del cliente con consentimiento y destinatarios del personal; cola con reintentos.
 - [ ] **14.4** Panel: configuración, plantillas y registro de envíos.
 
 ### Gate 14

@@ -8,6 +8,7 @@ import { APP_CONFIG, type AppConfig } from "./config";
 import { DatabaseModule } from "./database/database.module";
 import { ExchangeRateModule } from "./exchange-rate/exchange-rate.module";
 import { HealthController } from "./health.controller";
+import { NotificationsModule } from "./notifications/notifications.module";
 import { OrdersModule } from "./orders/orders.module";
 import { SyncModule } from "./sync/sync.module";
 
@@ -38,6 +39,7 @@ import { SyncModule } from "./sync/sync.module";
     AgentModule,
     ExchangeRateModule,
     OrdersModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
