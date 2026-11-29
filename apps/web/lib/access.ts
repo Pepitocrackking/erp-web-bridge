@@ -34,6 +34,8 @@ const ERRORS: Record<string, string> = {
   no_matching_customer: "Ningún cliente tiene ese RIF: elige a qué cliente corresponde.",
   ambiguous_customer: "Hay varios clientes con ese RIF: elige a cuál corresponde.",
   forbidden: "No tienes permiso para hacer esto.",
+  invalid_phone: "Escribe el teléfono con el código de país, por ejemplo +58 414 1234567.",
+  consent_required: "Para recibir avisos por WhatsApp debes marcar que das tu consentimiento.",
 };
 
 /** El error de Postgres/PostgREST trae el código como mensaje; lo desconocido no se muestra. */

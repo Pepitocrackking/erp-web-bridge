@@ -250,7 +250,7 @@ Rama: `phase-14/whatsapp`
 - [x] **14.1** Puerto `Notifier` con proveedor WhatsApp Cloud API de Meta, plantillas y simulador local para pruebas.
 - [x] **14.2** Eventos: pedido recibido, enviado al ERP, rechazado, acceso aprobado y agente sin conexión.
 - [x] **14.3** Preferencias: teléfono del cliente con consentimiento y destinatarios del personal; cola con reintentos.
-- [ ] **14.4** Panel: configuración, plantillas y registro de envíos.
+- [x] **14.4** Panel: configuración, plantillas y registro de envíos.
 
 ### Gate 14
 - [ ] E2E con el simulador: cada evento genera su mensaje una sola vez, sin consentimiento no se envía.

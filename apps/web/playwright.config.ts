@@ -9,6 +9,7 @@ import { defineConfig, devices } from "@playwright/test";
 const WEB_PORT = 3100;
 const API_PORT = 3001;
 const BCV_SIM_PORT = 3999;
+const WHATSAPP_SIM_PORT = 3997;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -31,6 +32,13 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
+      // Simulador de la Cloud API de WhatsApp (scripts/whatsapp-sim.mjs): nada sale a Meta.
+      command: `node ../../scripts/whatsapp-sim.mjs --port ${WHATSAPP_SIM_PORT}`,
+      url: `http://127.0.0.1:${WHATSAPP_SIM_PORT}/__health`,
+      reuseExistingServer: true,
+      timeout: 30_000,
+    },
+    {
       command: "node e2e/bcv-sim.mjs",
       url: `http://127.0.0.1:${BCV_SIM_PORT}/bcv`,
       reuseExistingServer: true,
@@ -46,6 +54,13 @@ export default defineConfig({
         BCV_FALLBACK_URL: `http://127.0.0.1:${BCV_SIM_PORT}/api`,
         BCV_CHECK_INTERVAL_SECONDS: "2",
         BCV_SCHEDULER: "true",
+        // Avisos por WhatsApp contra el simulador, con revisión rápida y ventana de «sin conexión» corta.
+        WHATSAPP_API_BASE: `http://127.0.0.1:${WHATSAPP_SIM_PORT}/v21.0`,
+        WHATSAPP_PHONE_NUMBER_ID: "SIM_PHONE",
+        WHATSAPP_ACCESS_TOKEN: "sim-token",
+        WHATSAPP_SCHEDULER: "true",
+        WHATSAPP_CHECK_INTERVAL_SECONDS: "2",
+        WHATSAPP_OFFLINE_AFTER_SECONDS: "60",
       },
       url: `http://localhost:${API_PORT}/health`,
       reuseExistingServer: true,
