@@ -7,6 +7,7 @@
 //	erp-agent -config agent.yaml -once      # un ciclo, vacía la cola y sale
 //	erp-agent -config agent.yaml -reconcile # fuerza una reconciliación completa al arrancar
 //	erp-agent -version
+//	erp-agent -selftest -config agent.yaml # carga la configuración y confirma que este ejecutable arranca
 //	erp-agent service install -config agent.yaml   # servicio de Windows (ver "erp-agent service")
 //
 // Cuando lo arranca el Service Control Manager de Windows, el mismo ejecutable
@@ -24,6 +25,7 @@ import (
 
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/agent"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/config"
+	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/update"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/version"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/winsvc"
 )
@@ -40,12 +42,21 @@ func run() int {
 		once        = flag.Bool("once", false, "hacer un solo ciclo, vaciar la cola y salir")
 		reconcile   = flag.Bool("reconcile", false, "forzar una reconciliación completa al arrancar")
 		showVer     = flag.Bool("version", false, "imprimir la versión y salir")
+		selftest    = flag.Bool("selftest", false, "comprobar que este ejecutable carga la configuración y salir (lo usa la actualización automática)")
 		serviceName = flag.String("service-name", winsvc.DefaultName, "nombre del servicio (lo pone la instalación; no se usa a mano)")
 	)
 	flag.Parse()
 
 	if *showVer {
 		fmt.Println(version.String())
+		return 0
+	}
+	if *selftest {
+		if _, err := config.Load(*cfgPath); err != nil {
+			fmt.Fprintln(os.Stderr, "error de configuración:", err)
+			return 2
+		}
+		fmt.Println(update.SelftestOutput(version.Version))
 		return 0
 	}
 	if winsvc.IsService() {
@@ -67,10 +78,32 @@ func run() int {
 	defer closer.Close()
 	log := agent.NewLogger(w, cfg.Log)
 
+	// Una versión nueva a prueba cuenta este arranque y, si ya agotó sus intentos, se revierte.
+	if rolledBack, err := startupUpdate(cfg, log); rolledBack || err != nil {
+		if err != nil {
+			log.Error("actualización: no se pudo revertir", "error", err.Error())
+			return 1
+		}
+		fmt.Fprintln(os.Stderr, "la versión nueva no arrancó: se restauró la anterior; vuelve a lanzar el agente")
+		return exitRolledBack
+	}
+	if err := failOnStartHook(); err != nil {
+		log.Error("el agente no pudo arrancar", "error", err.Error())
+		return exitFailOnTest
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := agent.Run(ctx, cfg, log, agent.Options{Once: *once, Reconcile: *reconcile}); err != nil && !errors.Is(err, context.Canceled) {
+	err = agent.Run(ctx, cfg, log, agent.Options{Once: *once, Reconcile: *reconcile, ConfigPath: *cfgPath})
+	if errors.Is(err, agent.ErrRestartForUpdate) {
+		if _, _, aerr := applyUpdate(cfg, log); aerr != nil {
+			return 1
+		}
+		fmt.Fprintln(os.Stderr, "actualizado: vuelve a lanzar el agente para usar la versión nueva")
+		return exitUpdated
+	}
+	if err != nil && !errors.Is(err, context.Canceled) {
 		log.Error("el agente terminó con error", "error", err.Error())
 		return 1
 	}

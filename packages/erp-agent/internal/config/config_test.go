@@ -192,3 +192,68 @@ func TestLoadResuelveLaRutaDelLog(t *testing.T) {
 		t.Fatalf("log.file = %q", c.Log.File)
 	}
 }
+
+const clavePublicaDePrueba = "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+
+func TestActualizacionVieneDesactivadaYNoExigeClave(t *testing.T) {
+	c, err := Parse([]byte(minimo), noEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Update.Enabled || c.Update.CheckInterval != 6*time.Hour || c.Update.ConfirmAfter != time.Minute ||
+		c.Update.MaxAttempts != 2 || c.Update.MaxSizeMB != 100 {
+		t.Fatalf("defaults de update = %+v", c.Update)
+	}
+}
+
+func TestActualizacionActivadaExigeUnaClavePublicaValida(t *testing.T) {
+	for _, key := range []string{"", "no-es-base64!!", "AAAA", clavePublicaDePrueba + "AAAA"} {
+		_, err := Parse([]byte(minimo+"update: {enabled: true, public_key: \""+key+"\"}\n"), noEnv)
+		if err == nil || !strings.Contains(err.Error(), "update.public_key") {
+			t.Errorf("clave %q: err = %v", key, err)
+		}
+	}
+	c, err := Parse([]byte(minimo+"update: {enabled: true, public_key: \""+clavePublicaDePrueba+"\"}\n"), noEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Update.Enabled || c.Update.PublicKey != clavePublicaDePrueba {
+		t.Fatalf("update = %+v", c.Update)
+	}
+}
+
+func TestActualizacionValidaSusLimites(t *testing.T) {
+	base := minimo + "update: {enabled: true, public_key: \"" + clavePublicaDePrueba + "\", "
+	for _, bad := range []string{
+		"check_interval: 1s}", "confirm_after: 1s}", "max_attempts: 0}", "max_attempts: 11}",
+		"max_size_mb: 0}", "max_size_mb: 201}",
+	} {
+		if _, err := Parse([]byte(base+bad+"\n"), noEnv); err == nil {
+			t.Errorf("%s debería ser inválido", bad)
+		}
+	}
+	if _, err := Parse([]byte(base+"check_interval: 10s, confirm_after: 5s, max_attempts: 1, max_size_mb: 200}\n"), noEnv); err != nil {
+		t.Errorf("los mínimos y máximos son válidos: %v", err)
+	}
+}
+
+func TestActualizacionDesactivadaIgnoraSusLimites(t *testing.T) {
+	if _, err := Parse([]byte(minimo+"update: {max_attempts: 99}\n"), noEnv); err != nil {
+		t.Fatalf("con enabled=false no se valida: %v", err)
+	}
+}
+
+func TestLoadResuelveLaCarpetaDeActualizacion(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "agent.yaml")
+	if err := os.WriteFile(path, []byte(minimo+"update: {dir: upd}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Update.Dir != filepath.Join(dir, "upd") {
+		t.Fatalf("Update.Dir = %q", c.Update.Dir)
+	}
+}

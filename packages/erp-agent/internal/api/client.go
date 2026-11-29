@@ -125,14 +125,21 @@ func (c *Client) SendBatch(ctx context.Context, kind string, body []byte) (*Resu
 	return &res, nil
 }
 
-// Heartbeat avisa a la API que el agente está vivo. queueDepth y lastError son opcionales.
-func (c *Client) Heartbeat(ctx context.Context, queueDepth int, lastError string) error {
+// Heartbeat avisa a la API que el agente está vivo. queueDepth, lastError y updateNote son opcionales
+// (updateNote es el estado de la actualización automática para el panel).
+func (c *Client) Heartbeat(ctx context.Context, queueDepth int, lastError, updateNote string) error {
 	m := map[string]any{"agent_version": c.AgentVersion, "queue_depth": queueDepth}
 	if lastError != "" {
 		if len(lastError) > 500 {
 			lastError = lastError[:500]
 		}
 		m["last_error"] = lastError
+	}
+	if updateNote != "" {
+		if len(updateNote) > 300 {
+			updateNote = updateNote[:300]
+		}
+		m["update_note"] = updateNote
 	}
 	b, _ := json.Marshal(m)
 	_, err := c.post(ctx, "/v1/agent/heartbeat", b)
