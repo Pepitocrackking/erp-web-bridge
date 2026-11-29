@@ -6,6 +6,7 @@ import "context"
 const (
 	TypeSaint = "saint"
 	TypeMock  = "mock"
+	TypeOdoo  = "odoo"
 )
 
 // Adapter es la interfaz común que implementa cada ERP. Es de solo lectura y

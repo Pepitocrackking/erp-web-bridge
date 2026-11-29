@@ -1,0 +1,81 @@
+# Mapeo configurable de Odoo (17.0, módulos Ventas, Inventario y Facturación) a los campos canónicos del puente.
+#
+# Los modelos y campos de abajo son los estándar de Odoo Community 17 y están probados contra el sandbox
+# de `docker compose --profile odoo` (infra/odoo-sandbox). Una instalación con módulos propios o de
+# terceros (campos personalizados, otra versión, otra localización) se ajusta AQUÍ, nunca en el código.
+#
+# Convenciones:
+#   - La clave de la izquierda es el campo canónico; el valor es el nombre del campo en Odoo.
+#   - `domain` añade condiciones a la lectura (sintaxis de dominios de Odoo). Los registros archivados
+#     (active = false) siempre se leen: llegan al puente como inactivos.
+#   - Los precios y límites se asumen en USD: la moneda de la compañía de Odoo debe ser USD. El motor
+#     multimoneda del puente calcula los Bs en la nube.
+
+version: 1
+erp: odoo
+page_size: 500 # filas por petición al leer el catálogo
+
+# Producto -> products (nube)
+product:
+  model: product.product
+  domain: []
+  fields:
+    sku: default_code # Referencia interna. Los productos sin ella no se sincronizan.
+    name: name
+    category: categ_id # many2one: se toma el nombre de la categoría
+    price_usd: list_price # Precio de venta
+    stock: qty_available # Cantidad a mano (todas las ubicaciones internas)
+    active: active
+
+# Cliente -> b2b_customers (nube)
+customer:
+  model: res.partner
+  domain: [["customer_rank", ">", 0]] # solo contactos que son clientes
+  fields:
+    customer_code: ref # Referencia del contacto
+    business_name: name
+    tax_id: vat # RIF / NIF
+    credit_limit_usd: credit_limit # Límite de crédito del contacto
+    current_debt_usd: credit # Total a cobrar (requiere el módulo Facturación; el usuario del agente lo lee con «Show Accounting Features - Readonly»)
+    active: active
+
+# Pedido web -> presupuesto en BORRADOR (sale.order en estado «draft»). El agente SOLO crea esto, nunca confirma
+# (no existe «action_confirm» en su lista blanca), nunca factura y nunca toca otros modelos.
+order_draft:
+  model: sale.order
+  line_model: sale.order.line
+  fields:
+    web_id: client_order_ref # «Referencia del cliente»: guarda el id del pedido web; busca por él para no duplicar
+    partner: partner_id
+    notes: note # Términos y condiciones (HTML)
+    lines: order_line
+    number: name # número del presupuesto (S00001): es la referencia que ve el panel
+  line_fields:
+    product: product_id
+    quantity: product_uom_qty
+    unit_price: price_unit
+  # Modelos donde el usuario del agente NO debe poder crear, modificar ni borrar. Al arrancar se comprueba
+  # contra Odoo (check_access_rights); si alguno es escribible, el agente se niega a procesar pedidos.
+  # Si se omite se usa una lista por defecto (facturas, contactos, productos, inventario, compras, ajustes).
+  protected_models:
+    - account.move
+    - account.move.line
+    - account.payment
+    - account.bank.statement
+    - res.partner
+    - res.users
+    - res.groups
+    - res.company
+    - ir.config_parameter
+    - ir.rule
+    - ir.model.access
+    - ir.module.module
+    - product.product
+    - product.template
+    - product.pricelist
+    - product.category
+    - stock.picking
+    - stock.move
+    - stock.quant
+    - stock.warehouse
+    - purchase.order

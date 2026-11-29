@@ -39,8 +39,9 @@ type API struct {
 
 // ERP: de dónde se leen los datos.
 type ERP struct {
-	Type  string `yaml:"type"` // saint | mock
+	Type  string `yaml:"type"` // saint | odoo | mock
 	Saint Saint  `yaml:"saint"`
+	Odoo  Odoo   `yaml:"odoo"`
 	Mock  Mock   `yaml:"mock"`
 }
 
@@ -131,6 +132,9 @@ func Load(path string) (*Config, error) {
 	cfg.Store.Path = rel(dir, cfg.Store.Path)
 	cfg.Log.File = rel(dir, cfg.Log.File)
 	cfg.Update.Dir = rel(dir, cfg.Update.Dir)
+	if cfg.ERP.Odoo.MappingFile != "" {
+		cfg.ERP.Odoo.MappingFile = rel(dir, cfg.ERP.Odoo.MappingFile)
+	}
 	if cfg.ERP.Saint.MappingFile != "" {
 		cfg.ERP.Saint.MappingFile = rel(dir, cfg.ERP.Saint.MappingFile)
 	}
@@ -155,6 +159,9 @@ func Parse(data []byte, getenv func(string) string) (*Config, error) {
 	}
 	if v := getenv("ERP_AGENT_API_KEY"); v != "" {
 		cfg.API.APIKey = v
+	}
+	if v := getenv("ERP_AGENT_ODOO_PASSWORD"); v != "" {
+		cfg.ERP.Odoo.Password = v
 	}
 	if v := getenv("ERP_AGENT_SAINT_DSN"); v != "" {
 		cfg.ERP.Saint.DSN = v
@@ -191,14 +198,33 @@ func (c *Config) Validate() error {
 		if c.ERP.Saint.MappingFile == "" {
 			bad("erp.saint.mapping_file es obligatoria")
 		}
+	case "odoo":
+		o := c.ERP.Odoo
+		if u, err := url.Parse(o.URL); o.URL == "" || err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+			bad("erp.odoo.url es obligatoria y debe ser http(s)://host (es %q)", o.URL)
+		} else if u.Scheme == "http" && !isLoopback(u.Hostname()) {
+			bad("erp.odoo.url debe ser https (http solo se admite hacia localhost)")
+		}
+		if o.DB == "" {
+			bad("erp.odoo.database es obligatoria")
+		}
+		if o.Login == "" {
+			bad("erp.odoo.login es obligatorio")
+		}
+		if o.Password == "" {
+			bad("erp.odoo.password es obligatoria (o la variable ERP_AGENT_ODOO_PASSWORD)")
+		}
+		if o.MappingFile == "" {
+			bad("erp.odoo.mapping_file es obligatoria")
+		}
 	case "mock":
 		if c.ERP.Mock.Products < 0 || c.ERP.Mock.Customers < 0 {
 			bad("erp.mock: las cantidades no pueden ser negativas")
 		}
 	case "":
-		bad("erp.type es obligatorio (saint | mock)")
+		bad("erp.type es obligatorio (saint | odoo | mock)")
 	default:
-		bad("erp.type desconocido: %q (saint | mock)", c.ERP.Type)
+		bad("erp.type desconocido: %q (saint | odoo | mock)", c.ERP.Type)
 	}
 
 	if c.Sync.Interval < time.Second {
@@ -254,4 +280,14 @@ func (c *Config) Validate() error {
 
 func isLoopback(host string) bool {
 	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
+
+// Odoo: conexión JSON-RPC y archivo de mapeo. El usuario debe ser el restringido del agente (no un administrador):
+// el agente lo verifica al arrancar y se niega a escribir pedidos con un usuario que pueda hacer más.
+type Odoo struct {
+	URL         string `yaml:"url"`      // p. ej. https://odoo.midominio.com
+	DB          string `yaml:"database"` // nombre de la base
+	Login       string `yaml:"login"`
+	Password    string `yaml:"password"` // contraseña o clave API; mejor por ERP_AGENT_ODOO_PASSWORD
+	MappingFile string `yaml:"mapping_file"`
 }
