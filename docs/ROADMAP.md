@@ -239,8 +239,8 @@ Rama: `phase-13/chrystal-adapter`
 - [x] **13.4** Documentación marcando el adaptador como **no validado contra Chrystal real**.
 
 ### Gate 13
-- [ ] E2E contra el sandbox supuesto: sincronización y pedido borrador.
-- [ ] Las pruebas de aislamiento de escritura pasan.
+- [x] E2E contra el sandbox supuesto: sincronización y pedido borrador.
+- [x] Las pruebas de aislamiento de escritura pasan.
 
 ---
 
