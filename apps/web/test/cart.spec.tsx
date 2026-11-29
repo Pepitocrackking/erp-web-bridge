@@ -121,6 +121,44 @@ describe("buildQuote", () => {
     expect(quote.overByUsd).toBe(0);
   });
 
+  describe("tramos por volumen", () => {
+    const tiered = (): ProductRow => ({
+      ...row("T", 10, 1000, 9),
+      product_price_tiers: [
+        { min_quantity: 50, price_usd: 7 },
+        { min_quantity: 10, price_usd: 8.5 },
+      ],
+    });
+    const wide = creditInfo(100000, 0, 0);
+    const quoteOf = (quantity: number, rowsIn: ProductRow[] = [tiered()]) =>
+      buildQuote({ items: [{ sku: "T", quantity }], rows: rowsIn, rateBs: 36.5, credit: wide });
+
+    it("cada línea usa el tramo de SU cantidad y el total cambia", () => {
+      const under = quoteOf(9).lines[0]!;
+      expect(under).toMatchObject({ unitUsd: 9, lineUsd: 81, priceSource: "list", listUnitUsd: 9 });
+      expect(under.nextTier).toEqual({ minQuantity: 10, priceUsd: 8.5, missingQuantity: 1 });
+
+      const mid = quoteOf(10);
+      expect(mid.lines[0]).toMatchObject({
+        unitUsd: 8.5,
+        lineUsd: 85,
+        priceSource: "tier",
+        listUnitUsd: 9,
+      });
+      expect(mid.lines[0]!.nextTier).toEqual({ minQuantity: 50, priceUsd: 7, missingQuantity: 40 });
+      expect(mid.totalUsd).toBe(85);
+
+      const top = quoteOf(50);
+      expect(top.lines[0]).toMatchObject({ unitUsd: 7, lineUsd: 350, nextTier: null });
+      expect(top.totalBs).toBe(12775);
+    });
+
+    it("sin tramos (o sin lista) cobra lista o base y no hay siguiente tramo", () => {
+      const plain = quoteOf(100, [row("T", 10, 1000)]).lines[0]!;
+      expect(plain).toMatchObject({ unitUsd: 10, priceSource: "base", nextTier: null });
+    });
+  });
+
   it("el total igual al crédito disponible se acepta; un centavo más, no", () => {
     const exact = buildQuote({ items: [{ sku: "A", quantity: 5 }], rows, rateBs: 36.5, credit }); // 45
     expect(exact.exceedsCredit).toBe(false);

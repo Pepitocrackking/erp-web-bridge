@@ -11,6 +11,7 @@ const item: CatalogItem = {
   imageUrl: null,
   priceUsd: 1234.5,
   priceBs: 45062.25,
+  tiers: [],
   stock: { text: "Quedan 4", level: "low" },
 };
 

@@ -13,19 +13,13 @@ import type {
   RetryOrderResult,
   WebOrder,
 } from "@erp-web-bridge/shared-types";
+import { lineTotalUsd, sumUsd } from "@erp-web-bridge/shared-types";
 import { DatabaseService } from "../database/database.module";
+import { PricingService } from "../pricing/pricing.service";
 import { findDuplicates } from "../sync/reconciliation";
 
 /** Pedidos que todavía no son deuda en el ERP y por eso consumen crédito: borrador pendiente de enviar o ya enviado. */
 const CREDIT_CONSUMING_STATUSES = ["pending_sync", "synced_to_erp"];
-
-interface LineRow {
-  sku: string;
-  qty: number;
-  available: boolean;
-  unit_price: string | null;
-  line_total: string | null;
-}
 
 interface PendingRow {
   id: string;
@@ -41,7 +35,10 @@ interface PendingRow {
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly pricing: PricingService,
+  ) {}
 
   /**
    * Crea el pedido de un comprador (rol `customer`) de la organización.
@@ -95,26 +92,16 @@ export class OrdersService {
         throw new ForbiddenException("La organización o el cliente están inactivos");
       }
 
-      // Precio de la lista del cliente y, si no hay, el precio base del producto.
-      const lines = (
-        await client.query<LineRow>(
-          `WITH req AS (
-             SELECT * FROM unnest($3::text[], $4::int[]) WITH ORDINALITY AS t(sku, qty, ord)
-           )
-           SELECT r.sku, r.qty,
-                  (p.id IS NOT NULL AND p.is_active) AS available,
-                  COALESCE(pp.price_usd, p.price_usd)::text AS unit_price,
-                  (r.qty * COALESCE(pp.price_usd, p.price_usd))::text AS line_total
-             FROM req r
-             LEFT JOIN public.products p ON p.org_id = $1 AND p.erp_sku = r.sku
-             LEFT JOIN public.product_prices pp
-                    ON pp.org_id = $1 AND pp.product_id = p.id AND pp.price_list_id = $2::uuid
-            ORDER BY r.ord`,
-          [orgId, cust.price_list_id, skus, input.items.map((i) => i.quantity)],
-        )
-      ).rows;
+      // El motor de precios (shared-types) decide el unitario: lista del cliente, tramo por
+      // volumen y, en su defecto, precio base. Nada de lo que envía el navegador fija un precio.
+      const priced = await this.pricing.priceLines(
+        client,
+        orgId,
+        cust.price_list_id,
+        input.items.map((i) => ({ sku: i.sku, quantity: i.quantity })),
+      );
 
-      const unavailable = lines.filter((l) => !l.available).map((l) => l.sku);
+      const unavailable = priced.filter((l) => !l.available).map((l) => l.sku);
       if (unavailable.length > 0) {
         throw new UnprocessableEntityException({
           message: "Hay productos inexistentes o inactivos en el pedido",
@@ -122,12 +109,12 @@ export class OrdersService {
         });
       }
 
-      const total = (
-        await client.query<{ total: string }>(
-          "SELECT COALESCE(sum(t), 0)::text AS total FROM unnest($1::numeric[]) AS t",
-          [lines.map((l) => l.line_total)],
-        )
-      ).rows[0]!.total;
+      const lines = priced.map((l) => ({
+        sku: l.sku,
+        qty: l.quantity,
+        unitPrice: l.price!.unitPriceUsd,
+      }));
+      const total = sumUsd(lines.map((l) => lineTotalUsd(l.unitPrice, l.qty))).toFixed(2);
 
       const credit = (
         await client.query<{
@@ -168,7 +155,7 @@ export class OrdersService {
       const items = lines.map((l) => ({
         sku: l.sku,
         quantity: l.qty,
-        unit_price_usd: Number(l.unit_price),
+        unit_price_usd: l.unitPrice,
       }));
       const inserted = (
         await client.query<{ id: string; created_at: Date }>(

@@ -1,4 +1,4 @@
-import { usdToBs } from "@erp-web-bridge/shared-types";
+import { resolveUnitPrice, usdToBs, type ResolvedPrice } from "@erp-web-bridge/shared-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const CATALOG_PAGE_SIZE = 24;
@@ -52,6 +52,29 @@ export function searchFilter(q: string): string | null {
   return `name.ilike.*${term}*,erp_sku.ilike.*${term}*`;
 }
 
+/**
+ * Precio unitario de un producto para un rol y una cantidad, con el motor de precios compartido
+ * con la API. El comprador paga el precio de su lista y el tramo por volumen que le toque (RLS solo
+ * le deja leer los de su lista); el personal ve el precio base, sin tramos.
+ */
+export function resolveRowPrice(role: OrgRole, row: ProductRow, quantity = 1): ResolvedPrice {
+  const isCustomer = role === "customer";
+  const listPrices = row.product_prices ?? [];
+  return resolveUnitPrice(
+    {
+      basePriceUsd: Number(row.price_usd),
+      listPriceUsd: isCustomer && listPrices.length > 0 ? Number(listPrices[0]!.price_usd) : null,
+      tiers: isCustomer
+        ? (row.product_price_tiers ?? []).map((t) => ({
+            minQuantity: Number(t.min_quantity),
+            priceUsd: Number(t.price_usd),
+          }))
+        : [],
+    },
+    quantity,
+  );
+}
+
 /** El comprador paga el precio de su lista (si la tiene); el personal ve el precio base. */
 export function unitPriceUsd(
   role: OrgRole,
@@ -85,6 +108,8 @@ export interface ProductRow {
   price_usd: number;
   stock: number;
   product_prices: { price_usd: number }[];
+  /** Tramos por volumen de la lista del comprador (vacío para el personal o si no hay). */
+  product_price_tiers?: { min_quantity: number; price_usd: number }[];
 }
 
 export interface CatalogItem {
@@ -96,11 +121,20 @@ export interface CatalogItem {
   imageUrl: string | null;
   priceUsd: number;
   priceBs: number;
+  /** Tramos por volumen (de menor a mayor umbral), para mostrar «desde N unidades». */
+  tiers: { minQuantity: number; priceUsd: number; priceBs: number }[];
   stock: StockLabel;
 }
 
 export function toCatalogItem(row: ProductRow, role: OrgRole, rateBs: number): CatalogItem {
-  const priceUsd = unitPriceUsd(role, row.price_usd, row.product_prices ?? []);
+  const priceUsd = resolveRowPrice(role, row).unitPriceUsd;
+  const tiers =
+    role === "customer"
+      ? (row.product_price_tiers ?? [])
+          .map((t) => ({ minQuantity: Number(t.min_quantity), priceUsd: Number(t.price_usd) }))
+          .sort((x, y) => x.minQuantity - y.minQuantity)
+          .map((t) => ({ ...t, priceBs: usdToBs(t.priceUsd, rateBs) }))
+      : [];
   return {
     id: row.id,
     sku: row.erp_sku,
@@ -110,6 +144,7 @@ export function toCatalogItem(row: ProductRow, role: OrgRole, rateBs: number): C
     imageUrl: row.image_urls?.[0] ?? null,
     priceUsd,
     priceBs: usdToBs(priceUsd, rateBs),
+    tiers,
     stock: stockLabel(Number(row.stock)),
   };
 }
@@ -191,7 +226,7 @@ export async function fetchCatalog(
   let query = supabase
     .from("products")
     .select(
-      "id, erp_sku, name, description, category, image_urls, price_usd, stock, product_prices(price_usd)",
+      "id, erp_sku, name, description, category, image_urls, price_usd, stock, product_prices(price_usd), product_price_tiers(min_quantity, price_usd)",
       { count: "exact" },
     )
     .eq("org_id", membership.orgId)
