@@ -84,6 +84,13 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
   - **Web:** `rate-auto-panel.tsx`, acciones `saveRateAuto`/`refreshRateAuto`, alertas `rate-auto-failed` y `rate-auto-jump`. E2E con simulador `apps/web/e2e/bcv-sim.mjs` (puerto 3999, lo levanta Playwright; **si ya hay una API corriendo en 3001 no usa el simulador: pararla**).
   - **Cifras:** shared-types 111, web 98, API 281, RLS 57, Playwright 63 (+6 saltadas).
 
+- **Fase 10** (PR de `phase-10/tiered-pricing`, 2026-11-29): precios escalonados y listas. Evidencia en `docs/evidence/phase-10.md`.
+  - **Datos:** `product_price_tiers` (migración `20261127000200_price_tiers.sql`) con RLS como `product_prices`; seed con tramos (desde 10 uds −5 %, desde 50 −10 %) para P00001 a P00010 en las 3 listas de demo-saint. Asignación cliente → lista ya existía.
+  - **Motor único:** `packages/shared-types/src/pricing.ts` (`resolveUnitPrice`); la API lo usa en `apps/api/src/pricing/pricing.service.ts` (`PricingService.priceLines`) al crear pedidos; la web, en `lib/catalog.ts` (`resolveRowPrice`) y `lib/quote.ts` (`buildQuote`, `tierNotes`).
+  - **Panel:** `/admin/precios` (owner/admin) con acciones en `app/admin/precios/actions.ts` y lógica en `lib/pricing-admin.ts`.
+  - **Cifras:** shared-types 125, web 116, API 293, RLS 64, Playwright 70 (+6 saltadas). Los E2E de `cart.spec.ts` ahora esperan 10 uds = $ 40,20 (tramo), no 42,30.
+  - Backlog que quedó fuera: sincronizar precios por lista desde el agente; paginación del panel de precios; revalidar tramos si baja el precio de la lista.
+
 ## Siguiente acción
 No queda nada del ROADMAP: el proyecto está completo. Si el usuario quiere seguir, lo natural es el **backlog v1** (`docs/ROADMAP.md`): `OdooAdapter`, scraper de la tasa BCV con respaldo manual, precios escalonados, notificaciones por WhatsApp, `ChrystalAdapter`, actualización automática del agente y, sobre todo, **validar el `SaintAdapter` contra una base real de un cliente piloto** (los nombres de columnas son de mejor esfuerzo). Cada fase nueva sigue el mismo flujo: rama `phase-N/<slug>`, una sola tanda de dudas al inicio, `next-task` por tarea y `phase-gate` al cerrar.
 

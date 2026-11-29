@@ -195,9 +195,9 @@ Rama: `phase-10/tiered-pricing`
 - [x] **10.5** Catálogo y carrito muestran el precio por tramo y cuánto falta para el siguiente.
 
 ### Gate 10
-- [ ] E2E: dos clientes con listas distintas ven y pagan precios distintos; un tramo de volumen cambia el total.
-- [ ] La API recalcula y rechaza un precio manipulado desde el cliente.
-- [ ] RLS: un cliente no ve listas ni tramos ajenos.
+- [x] E2E: dos clientes con listas distintas ven y pagan precios distintos; un tramo de volumen cambia el total.
+- [x] La API recalcula y rechaza un precio manipulado desde el cliente.
+- [x] RLS: un cliente no ve listas ni tramos ajenos.
 
 ---
 
