@@ -10,7 +10,7 @@ if (-not $env:ODOO_URL) { $env:ODOO_URL = "http://localhost:$port" }
 function Invoke-Dc { docker compose --profile odoo @args; if ($LASTEXITCODE -ne 0) { throw "docker compose $args falló" } }
 
 function Wait-Odoo {
-  for ($i = 0; $i -lt 90; $i++) {
+  for ($i = 0; $i -lt 200; $i++) {
     try { Invoke-WebRequest -UseBasicParsing "$($env:ODOO_URL)/web/login" -TimeoutSec 5 | Out-Null; return } catch { Start-Sleep 3 }
   }
   throw "Odoo no respondió en $($env:ODOO_URL)"

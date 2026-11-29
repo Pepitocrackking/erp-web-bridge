@@ -15,8 +15,8 @@ DC=(docker compose --profile odoo)
 export ODOO_URL="${ODOO_URL:-http://localhost:${ODOO_HOST_PORT:-18069}}"
 
 wait_http() {
-  for _ in $(seq 1 90); do
-    curl -fs "$ODOO_URL/web/login" -o /dev/null && return 0
+  for _ in $(seq 1 100); do
+    curl -fs --max-time 5 "$ODOO_URL/web/login" >/dev/null && return 0
     sleep 3
   done
   echo "Odoo no respondió en $ODOO_URL" >&2
