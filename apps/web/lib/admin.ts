@@ -1,4 +1,4 @@
-import { EXCHANGE_RATE_MAX, formatBs } from "@erp-web-bridge/shared-types";
+import { EXCHANGE_RATE_MAX, compareVersions, formatBs } from "@erp-web-bridge/shared-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Un agente que no ha dado señales en este tiempo se considera sin conexión (el latido es cada minuto). */
@@ -65,10 +65,30 @@ export function rateAutoStatusText(state: RateAutoState): string {
 }
 
 export interface PanelAlert {
-  id: "agent-offline" | "agent-never" | "orders-error" | "rate-auto-failed" | "rate-auto-jump";
+  id:
+    | "agent-offline"
+    | "agent-never"
+    | "agent-outdated"
+    | "agent-update-problem"
+    | "orders-error"
+    | "rate-auto-failed"
+    | "rate-auto-jump";
   level: AlertLevel;
   title: string;
   detail: string;
+}
+
+/** Notas del agente que son un problema (no el aviso normal de «Actualizada de X a Y»). */
+const UPDATE_PROBLEM = /rechazada|revertida|no se pudo/i;
+
+/** El agente está desactualizado si se conoce su versión, hay una publicada y es mayor. */
+export function isOutdated(agentVersion?: string | null, latest?: string | null): boolean {
+  if (!agentVersion || !latest) return false;
+  try {
+    return compareVersions(latest, agentVersion) > 0;
+  } catch {
+    return false; // una versión que no es semver (p. ej. «dev») no se compara
+  }
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -82,6 +102,10 @@ export function panelAlerts(input: {
   orders: readonly { status: string }[];
   rateAuto?: RateAutoState | null;
   rateBs?: number;
+  /** Versión que informa el agente, la más reciente publicada y el estado de su actualización. */
+  agentVersion?: string | null;
+  latestAgentVersion?: string | null;
+  agentUpdateNote?: string | null;
 }): PanelAlert[] {
   const alerts: PanelAlert[] = [];
   const waiting = input.orders.filter((o) => o.status === "pending_sync").length;
@@ -105,6 +129,22 @@ export function panelAlerts(input: {
       title: "Aún no hay un agente conectado",
       detail:
         "Instala el agente en el equipo del ERP (erp-agent service install) con la clave de esta organización para empezar a sincronizar.",
+    });
+  }
+  if (isOutdated(input.agentVersion, input.latestAgentVersion)) {
+    alerts.push({
+      id: "agent-outdated",
+      level: "warning",
+      title: "El agente local está desactualizado",
+      detail: `Corre la versión ${input.agentVersion} y ya está publicada la ${input.latestAgentVersion}. Con la actualización automática activada (update.enabled en agent.yaml) se instalará sola; si no, reemplaza erp-agent.exe por la versión nueva.`,
+    });
+  }
+  if (input.agentUpdateNote && UPDATE_PROBLEM.test(input.agentUpdateNote)) {
+    alerts.push({
+      id: "agent-update-problem",
+      level: "warning",
+      title: "Problema con la actualización del agente",
+      detail: input.agentUpdateNote,
     });
   }
   if (failed > 0) {
@@ -299,6 +339,10 @@ export interface OrgStatus {
   lastSyncAt: string | null;
   lastHeartbeatAt: string | null;
   agentVersion: string | null;
+  /** Estado de la actualización automática que informa el agente (null si no hay nada). */
+  agentUpdateNote: string | null;
+  /** Última versión del agente publicada para Windows (null si no hay releases). */
+  latestAgentVersion: string | null;
 }
 
 export interface RateEntry {
@@ -354,14 +398,37 @@ function must<T>(
 
 // Una sola cadena literal: el cliente de Supabase deduce los tipos de las columnas de ella.
 const ORG_STATUS_COLUMNS =
-  "name, exchange_rate_bs, last_sync_at, last_heartbeat_at, agent_version, rate_auto_enabled, rate_auto_interval_minutes, rate_auto_respect_manual, rate_auto_checked_at, rate_auto_ok_at, rate_auto_status, rate_auto_detail, rate_auto_provider" as const;
+  "name, exchange_rate_bs, last_sync_at, last_heartbeat_at, agent_version, agent_update_note, rate_auto_enabled, rate_auto_interval_minutes, rate_auto_respect_manual, rate_auto_checked_at, rate_auto_ok_at, rate_auto_status, rate_auto_detail, rate_auto_provider" as const;
+
+/** Plataforma del agente que muestra el panel (el servicio de Windows). */
+const PANEL_AGENT_PLATFORM = "windows-amd64";
+
+/** La versión más alta (semver) entre las releases activas; null si no hay ninguna. */
+export async function fetchLatestAgentVersion(supabase: SupabaseClient): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("agent_releases")
+    .select("version")
+    .eq("platform", PANEL_AGENT_PLATFORM)
+    .eq("is_active", true);
+  // Un fallo aquí no debe tirar el panel entero: sin dato, simplemente no se avisa.
+  if (error || !data) return null;
+  let best: string | null = null;
+  for (const row of data) {
+    const v = String(row.version);
+    try {
+      if (best === null || compareVersions(v, best) > 0) best = v;
+    } catch {
+      // versión no válida: se ignora
+    }
+  }
+  return best;
+}
 
 export async function fetchOrgStatus(supabase: SupabaseClient, orgId: string): Promise<OrgStatus> {
-  const { data: o, error } = await supabase
-    .from("organizations")
-    .select(ORG_STATUS_COLUMNS)
-    .eq("id", orgId)
-    .single();
+  const [{ data: o, error }, latestAgentVersion] = await Promise.all([
+    supabase.from("organizations").select(ORG_STATUS_COLUMNS).eq("id", orgId).single(),
+    fetchLatestAgentVersion(supabase),
+  ]);
   if (error) throw new Error(`No se pudo leer la organización: ${error.message}`);
   return {
     name: o.name,
@@ -379,6 +446,8 @@ export async function fetchOrgStatus(supabase: SupabaseClient, orgId: string): P
     lastSyncAt: o.last_sync_at,
     lastHeartbeatAt: o.last_heartbeat_at,
     agentVersion: o.agent_version,
+    agentUpdateNote: o.agent_update_note,
+    latestAgentVersion,
   };
 }
 

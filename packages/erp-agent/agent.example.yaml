@@ -49,3 +49,14 @@ log:
   file: ""
   max_size_mb: 10 # tamaño a partir del cual se rota
   max_backups: 5 # copias que se conservan (0 = se trunca)
+
+# Actualización automática (desactivada por defecto). El agente solo instala ejecutables FIRMADOS con la
+# clave privada que corresponde a public_key. Ver docs/agent-update.md.
+update:
+  enabled: false
+  public_key: "" # Ed25519 en base64 (la imprime: node scripts/agent-release.mjs keygen)
+  check_interval: 6h # cada cuánto se consulta la última versión publicada (mínimo 10s)
+  confirm_after: 1m # cuánto debe funcionar la versión nueva para darla por buena (mínimo 5s)
+  max_attempts: 2 # arranques de la versión nueva antes de revertir a la anterior (1 a 10)
+  max_size_mb: 100 # tamaño máximo del ejecutable (1 a 200)
+  dir: "" # estado y descargas; vacío = carpeta "update" junto al ejecutable (mismo disco que él)
