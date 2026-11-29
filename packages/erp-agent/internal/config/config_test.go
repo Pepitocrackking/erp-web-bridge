@@ -257,3 +257,60 @@ func TestLoadResuelveLaCarpetaDeActualizacion(t *testing.T) {
 		t.Fatalf("Update.Dir = %q", c.Update.Dir)
 	}
 }
+
+const odooMinimo = `
+api: {url: "https://api.ejemplo.com", api_key: k}
+erp:
+  type: odoo
+  odoo: {url: "http://localhost:18069", database: ODOO_DEMO, login: erp_agent, password: p, mapping_file: m.yaml}
+`
+
+func TestOdooConfiguracionValida(t *testing.T) {
+	c, err := Parse([]byte(odooMinimo), noEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ERP.Odoo.Login != "erp_agent" || c.ERP.Odoo.DB != "ODOO_DEMO" {
+		t.Fatalf("%+v", c.ERP.Odoo)
+	}
+	// La contraseña puede venir del entorno y manda sobre el archivo.
+	c, err = Parse([]byte(strings.Replace(odooMinimo, "password: p,", "", 1)), func(k string) string {
+		if k == "ERP_AGENT_ODOO_PASSWORD" {
+			return "del-entorno"
+		}
+		return ""
+	})
+	if err != nil || c.ERP.Odoo.Password != "del-entorno" {
+		t.Fatalf("err=%v c=%+v", err, c)
+	}
+}
+
+func TestOdooConfiguracionInvalida(t *testing.T) {
+	_, err := Parse([]byte(`
+api: {url: "https://api.ejemplo.com", api_key: k}
+erp: {type: odoo, odoo: {url: "http://10.0.0.9:8069"}}
+`), noEnv)
+	if err == nil {
+		t.Fatal("esperaba errores")
+	}
+	for _, frag := range []string{"erp.odoo.url debe ser https", "erp.odoo.database", "erp.odoo.login", "erp.odoo.password", "erp.odoo.mapping_file"} {
+		if !strings.Contains(err.Error(), frag) {
+			t.Errorf("falta el aviso %q en:\n%v", frag, err)
+		}
+	}
+}
+
+func TestOdooRutaDelMapeoEsRelativaAlArchivo(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "agent.yaml")
+	if err := os.WriteFile(p, []byte(odooMinimo), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ERP.Odoo.MappingFile != filepath.Join(dir, "m.yaml") {
+		t.Fatalf("mapping_file = %q", c.ERP.Odoo.MappingFile)
+	}
+}

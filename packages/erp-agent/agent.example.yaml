@@ -5,13 +5,14 @@
 # Los secretos también pueden ir por entorno y tienen prioridad sobre el archivo:
 #   ERP_AGENT_API_KEY     -> api.api_key
 #   ERP_AGENT_SAINT_DSN   -> erp.saint.dsn
+#   ERP_AGENT_ODOO_PASSWORD -> erp.odoo.password
 
 api:
   url: https://api.tu-dominio.com # https obligatorio (http solo hacia localhost)
   api_key: CAMBIAME # la x-api-key de tu organización; la organización sale de la clave
 
 erp:
-  type: saint # saint | mock
+  type: saint # saint | odoo | mock
   saint:
     # SQL Server de Saint. Sandbox local: puerto 14330, base SAINT_DEMO, login erp_agent.
     # USA UN LOGIN RESTRINGIDO, NUNCA sa: solo lectura de los datos maestros e INSERT en las tablas
@@ -22,6 +23,15 @@ erp:
     # Mapeo de tablas/columnas de Saint -> campos canónicos. Si tu versión de Saint
     # nombra algo distinto, se cambia en ese archivo, nunca en el agente.
     mapping_file: ../../infra/saint-sandbox/mapping.saint.yaml
+  odoo: # solo si type: odoo. Ver docs/odoo.md
+    url: http://localhost:18069 # https obligatorio (http solo hacia localhost)
+    database: ODOO_DEMO
+    # USA EL USUARIO RESTRINGIDO DEL AGENTE, NUNCA un administrador (en el sandbox: erp_agent). Solo debe leer el
+    # catálogo y crear presupuestos; con un usuario que pueda escribir facturas, contactos, productos o
+    # inventario, el agente se niega a procesar pedidos. La contraseña (o clave API) mejor por ERP_AGENT_ODOO_PASSWORD.
+    login: erp_agent
+    password: CAMBIAME
+    mapping_file: ../../infra/odoo-sandbox/mapping.odoo.yaml
   mock: # solo si type: mock (demos sin ERP físico)
     products: 50
     customers: 10

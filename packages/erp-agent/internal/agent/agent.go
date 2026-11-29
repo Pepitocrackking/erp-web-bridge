@@ -20,6 +20,7 @@ import (
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/config"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/erp"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/erp/mock"
+	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/erp/odoo"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/erp/saint"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/logfile"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/orders"
@@ -71,6 +72,14 @@ func NewERP(cfg *config.Config, log *slog.Logger) (erp.Adapter, func() error, er
 	switch cfg.ERP.Type {
 	case erp.TypeMock:
 		return mock.New(mock.Config{Products: cfg.ERP.Mock.Products, Customers: cfg.ERP.Mock.Customers, Seed: cfg.ERP.Mock.Seed}),
+			func() error { return nil }, nil
+	case erp.TypeOdoo:
+		m, err := odoo.LoadMapping(cfg.ERP.Odoo.MappingFile)
+		if err != nil {
+			return nil, nil, err
+		}
+		o := cfg.ERP.Odoo
+		return odoo.New(odoo.NewClient(o.URL, o.DB, o.Login, o.Password, odoo.NewGuard(m)), m, log),
 			func() error { return nil }, nil
 	case erp.TypeSaint:
 		m, err := saint.LoadMapping(cfg.ERP.Saint.MappingFile)

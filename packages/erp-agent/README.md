@@ -2,12 +2,12 @@
 
 Agente local en Go (un único `.exe`, sin CGO ni dependencias externas). Fuera del workspace pnpm.
 
-Lee el ERP del comercio (Saint primero) y empuja **solo los cambios** por HTTPS a la API. Nunca abre puertos: todas las conexiones son salientes.
+Lee el ERP del comercio (Saint y Odoo) y empuja **solo los cambios** por HTTPS a la API. Nunca abre puertos: todas las conexiones son salientes.
 
 ## Cómo funciona
 
 ```
-ERP (Saint / mock) ──► Syncer ──► cola SQLite (outbox) ──► Sender ──HTTPS──► API
+ERP (Saint / Odoo / mock) ──► Syncer ──► cola SQLite (outbox) ──► Sender ──HTTPS──► API
                          │                                    │
                          └── huellas SHA-256 (delta) ◄────────┘ (se guardan al confirmar)
 ```
@@ -68,6 +68,14 @@ SAINT_TEST_DSN='sqlserver://sa:<MSSQL_SA_PASSWORD codificada>@localhost:14330?da
 SAINT_AGENT_TEST_DSN='sqlserver://erp_agent:Agent_Demo_2026%21@localhost:14330?database=SAINT_DEMO&encrypt=disable' \
   go test -count=1 -v ./internal/erp/saint/
 ```
+
+Prueba contra el sandbox de Odoo (`bash scripts/odoo-sandbox.sh up`; se omite sin la variable):
+
+```
+ODOO_TEST_URL=http://localhost:18069 go test -count=1 -v ./internal/erp/odoo/
+```
+
+Configuración y seguridad del adaptador de Odoo: [`docs/odoo.md`](../../docs/odoo.md).
 
 ## Seguridad contable de los pedidos
 
