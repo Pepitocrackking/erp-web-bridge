@@ -48,5 +48,76 @@ services:
         echo "[saint-init] listo"
     restart: "no"
 
+  # ---- Sandbox de Odoo Community (Fase 12). Perfil `odoo`: no arranca con un `docker compose up` normal.
+  #   Uso: bash scripts/odoo-sandbox.sh up
+  odoo-db:
+    profiles: ["odoo"]
+    image: postgres:16-alpine
+    container_name: odoo-db
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: "${ODOO_DB_PASSWORD:-odoo_demo_2026}"
+      POSTGRES_DB: postgres
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Crea la base ODOO_DEMO con los módulos de ventas, inventario y contabilidad (sin datos de demostración).
+  # Es idempotente: si la base ya existe no hace nada. Los datos los carga infra/odoo-sandbox/tools/seed.mjs.
+  odoo-init:
+    profiles: ["odoo"]
+    image: odoo:17.0
+    container_name: odoo-init
+    depends_on:
+      odoo-db:
+        condition: service_healthy
+    environment:
+      HOST: odoo-db
+      USER: odoo
+      PASSWORD: "${ODOO_DB_PASSWORD:-odoo_demo_2026}"
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        if PGPASSWORD="$$PASSWORD" psql -h odoo-db -U odoo -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='ODOO_DEMO'" 2>/dev/null | grep -q 1; then
+          echo "[odoo-init] ODOO_DEMO ya existe"
+        else
+          odoo -d ODOO_DEMO -i sale_management,stock,account --without-demo=all --stop-after-init \
+            --db_host odoo-db --db_user odoo --db_password "$$PASSWORD"
+        fi
+        echo "[odoo-init] listo"
+    restart: "no"
+
+  odoo:
+    profiles: ["odoo"]
+    image: odoo:17.0
+    container_name: odoo
+    depends_on:
+      odoo-db:
+        condition: service_healthy
+    environment:
+      HOST: odoo-db
+      USER: odoo
+      PASSWORD: "${ODOO_DB_PASSWORD:-odoo_demo_2026}"
+    command: ["odoo", "-d", "ODOO_DEMO", "--db-filter=^ODOO_DEMO$$", "--no-database-list"]
+    ports:
+      - "${ODOO_HOST_PORT:-18069}:8069"
+    volumes:
+      - odoo-web-data:/var/lib/odoo
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8069/web/login -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
 volumes:
   saint-sql-data:
+  odoo-db-data:
+  odoo-web-data:

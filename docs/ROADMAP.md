@@ -219,7 +219,7 @@ Rama: `phase-11/agent-autoupdate`
 ## Fase 12: OdooAdapter
 Rama: `phase-12/odoo-adapter`
 
-- [ ] **12.1** Sandbox de Odoo Community en Docker con datos equivalentes a los de Saint.
+- [x] **12.1** Sandbox de Odoo Community en Docker con datos equivalentes a los de Saint.
 - [ ] **12.2** `erp/odoo`: lectura de productos, existencias y clientes por JSON-RPC, con mapeo configurable.
 - [ ] **12.3** Escritura de pedidos solo como presupuestos en borrador (`sale.order` en `draft`), con la misma lista blanca y aislamiento que Saint.
 - [ ] **12.4** Configuración (`erp.type: odoo`) y documentación.
