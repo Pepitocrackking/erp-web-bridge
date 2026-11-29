@@ -191,7 +191,7 @@ Rama: `phase-10/tiered-pricing`
 - [x] **10.1** Modelo: tramos de precio por volumen (`product_price_tiers`) y asignación de lista a cliente, con RLS y pruebas.
 - [x] **10.2** Motor de precios único en `shared-types` (lista del cliente + tramo por cantidad) usado por la API como autoridad.
 - [x] **10.3** El carrito y la creación de pedidos cotizan con el motor; el pedido guarda el precio aplicado por línea.
-- [ ] **10.4** Panel: gestión de listas, tramos y asignación de listas a clientes.
+- [x] **10.4** Panel: gestión de listas, tramos y asignación de listas a clientes.
 - [ ] **10.5** Catálogo y carrito muestran el precio por tramo y cuánto falta para el siguiente.
 
 ### Gate 10
