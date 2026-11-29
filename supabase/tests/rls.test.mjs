@@ -744,6 +744,83 @@ describe("tramos de precio por volumen (Fase 10)", () => {
     }));
 });
 
+describe("releases del agente (Fase 11)", () => {
+  const seedRelease = (c, version, active) =>
+    c.query(
+      `INSERT INTO public.agent_releases (version, platform, url, sha256, size_bytes, signature, is_active)
+       VALUES ($1, 'rlstest-amd64', 'https://x.example.com/a.exe', $2, 10, $3, $4)`,
+      [version, "a".repeat(64), "A".repeat(86) + "==", active],
+    );
+
+  it("un usuario autenticado ve versión y notas de las activas, pero no URL, hash ni firma", () =>
+    withTenants(async (c) => {
+      await seedRelease(c, "9.0.0", true);
+      await seedRelease(c, "9.0.1", false);
+      await as(c, U_CUST_A1);
+      const ok = await attempt(
+        c,
+        `SELECT version FROM public.agent_releases WHERE platform = 'rlstest-amd64'`,
+      );
+      assert.deepEqual(
+        ok.rows.map((r) => r.version),
+        ["9.0.0"],
+        "solo la activa",
+      );
+      for (const col of ["url", "sha256", "signature", "size_bytes"]) {
+        assertDenied(
+          await attempt(c, `SELECT ${col} FROM public.agent_releases`),
+          `leer ${col}`,
+        );
+      }
+    }));
+
+  it("nadie escribe releases desde la API de usuarios", () =>
+    withTenants(async (c) => {
+      for (const u of [U_OWNER_A, U_ADMIN_A, U_STAFF_A, U_CUST_A1]) {
+        await as(c, u);
+        assertDenied(
+          await attempt(
+            c,
+            `INSERT INTO public.agent_releases (version, platform, url, sha256, size_bytes, signature)
+             VALUES ('9.9.9', 'rlstest-amd64', 'https://x.example.com/a.exe', $1, 10, $2)`,
+            ["a".repeat(64), "A".repeat(86) + "=="],
+          ),
+          `insert como ${u}`,
+        );
+        assertDenied(
+          await attempt(c, `UPDATE public.agent_releases SET is_active = false`),
+          `update como ${u}`,
+        );
+        assertDenied(await attempt(c, `DELETE FROM public.agent_releases`), `delete como ${u}`);
+      }
+    }));
+
+  it("anon no lee releases", () =>
+    withTenants(async (c) => {
+      await as(c, null);
+      assertDenied(await attempt(c, `SELECT version FROM public.agent_releases`), "anon");
+    }));
+
+  it("la nota de actualización de la organización la ve su personal y nadie más la escribe", () =>
+    withTenants(async (c) => {
+      await c.query(`UPDATE public.organizations SET agent_update_note = 'nota A' WHERE id = $1`, [
+        ORG_A,
+      ]);
+      await as(c, U_STAFF_A);
+      const own = await attempt(c, `SELECT agent_update_note FROM public.organizations`);
+      assert.deepEqual(own.rows, [{ agent_update_note: "nota A" }]);
+      assertDenied(
+        await attempt(c, `UPDATE public.organizations SET agent_update_note = 'x' WHERE id = $1`, [
+          ORG_A,
+        ]),
+        "escribir la nota",
+      );
+      await as(c, U_OWNER_B);
+      const other = await attempt(c, `SELECT agent_update_note FROM public.organizations`);
+      assert.deepEqual(other.rows, [{ agent_update_note: null }], "B no ve la nota de A");
+    }));
+});
+
 describe("vista catalog_categories", () => {
   const withCategories = async (c) => {
     await c.query(

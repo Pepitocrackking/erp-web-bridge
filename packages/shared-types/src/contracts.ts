@@ -161,6 +161,8 @@ export const heartbeatSchema = z.strictObject({
   queue_depth: z.number().int().nonnegative().optional(),
   /** Ultimo error del agente, si lo hay: la API lo anota en sync_logs. */
   last_error: z.string().trim().min(1).max(500).nullable().optional(),
+  /** Estado de la actualización automática (p. ej. «revertida a 1.0.0: la 2.0.0 no arrancó»); null lo borra. */
+  update_note: z.string().trim().min(1).max(300).nullable().optional(),
 });
 export type Heartbeat = z.infer<typeof heartbeatSchema>;
 

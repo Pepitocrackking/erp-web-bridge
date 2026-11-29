@@ -1,5 +1,10 @@
-import { Body, Controller, HttpCode, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Post, Query, UseGuards } from "@nestjs/common";
 import {
+  agentManifestQuerySchema,
+  agentManifestResponseSchema,
+  compareVersions,
+  type AgentManifestQuery,
+  type AgentManifestResponse,
   heartbeatResponseSchema,
   heartbeatSchema,
   type Heartbeat,
@@ -41,8 +46,11 @@ export class AgentController {
     try {
       await client.query("BEGIN");
       await client.query(
-        "UPDATE public.organizations SET last_heartbeat_at = now(), agent_version = $2 WHERE id = $1",
-        [agent.orgId, body.agent_version],
+        `UPDATE public.organizations
+            SET last_heartbeat_at = now(), agent_version = $2,
+                agent_update_note = CASE WHEN $3::boolean THEN $4 ELSE agent_update_note END
+          WHERE id = $1`,
+        [agent.orgId, body.agent_version, body.update_note !== undefined, body.update_note ?? null],
       );
       if (body.last_error) {
         await client.query(
@@ -59,5 +67,62 @@ export class AgentController {
       client.release();
     }
     return { ok: true, server_time: new Date().toISOString() };
+  }
+
+  /**
+   * Manifiesto de la última release activa del agente para una plataforma. Es el mismo para todas
+   * las organizaciones; la clave solo sirve para que no lo consulte cualquiera. El agente decide si
+   * le conviene (versión mayor que la suya) y verifica hash y firma: aquí nada se ejecuta.
+   */
+  @Get("manifest")
+  @ApiEndpoint({
+    tag: "agent",
+    summary: "Última versión publicada del agente",
+    description:
+      "Devuelve la release activa más reciente de la plataforma (versión, URL, SHA-256, tamaño y " +
+      "firma Ed25519), o release: null si no hay ninguna.",
+    auth: "agent",
+    response: {
+      status: 200,
+      description: "Manifiesto",
+      schema: agentManifestResponseSchema,
+    },
+    errors: [400],
+  })
+  async manifest(
+    @Query(new ZodValidationPipe(agentManifestQuerySchema)) query: AgentManifestQuery,
+  ): Promise<AgentManifestResponse> {
+    const { rows } = await this.db.pool.query<{
+      version: string;
+      platform: string;
+      url: string;
+      sha256: string;
+      size_bytes: string;
+      signature: string;
+      notes: string | null;
+      created_at: Date;
+    }>(
+      `SELECT version, platform, url, sha256, size_bytes::text AS size_bytes, signature, notes, created_at
+         FROM public.agent_releases WHERE platform = $1 AND is_active`,
+      [query.platform],
+    );
+    // El orden semver (1.10.0 > 1.9.0, la estable > su prerelease) se resuelve con el mismo código
+    // que usa el panel; no se confía en ORDER BY sobre texto.
+    const latest = rows.reduce<(typeof rows)[number] | null>(
+      (best, r) => (best === null || compareVersions(r.version, best.version) > 0 ? r : best),
+      null,
+    );
+    return {
+      release: latest && {
+        version: latest.version,
+        platform: latest.platform,
+        url: latest.url,
+        sha256: latest.sha256,
+        size_bytes: Number(latest.size_bytes),
+        signature: latest.signature,
+        notes: latest.notes,
+        published_at: latest.created_at.toISOString(),
+      },
+    };
   }
 }

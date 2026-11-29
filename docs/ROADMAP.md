@@ -204,7 +204,7 @@ Rama: `phase-10/tiered-pricing`
 ## Fase 11: Actualización automática del agente
 Rama: `phase-11/agent-autoupdate`
 
-- [ ] **11.1** La API publica el manifiesto de versión del agente (versión, URL, SHA-256, firma).
+- [x] **11.1** La API publica el manifiesto de versión del agente (versión, URL, SHA-256, firma).
 - [ ] **11.2** El agente comprueba el manifiesto, descarga, verifica hash y firma, y deja el binario nuevo preparado.
 - [ ] **11.3** Intercambio seguro del binario por el servicio de Windows, con reversión si la versión nueva no arranca.
 - [ ] **11.4** Panel: versión del agente de cada organización y aviso de desactualizado.
