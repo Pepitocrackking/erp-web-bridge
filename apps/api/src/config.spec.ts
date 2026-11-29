@@ -126,3 +126,36 @@ describe("loadConfig: fuentes de la tasa BCV", () => {
     expect(() => loadConfig({ BCV_URL: "no es url" })).toThrow(/URL válida/);
   });
 });
+
+describe("loadConfig: WhatsApp", () => {
+  it("por defecto no hay credenciales y apunta a la Graph API", () => {
+    expect(loadConfig({}).whatsapp).toEqual({
+      baseUrl: "https://graph.facebook.com/v21.0",
+      phoneNumberId: null,
+      accessToken: null,
+      timeoutMs: 10_000,
+      checkIntervalSeconds: 10,
+      maxAttempts: 5,
+      expireHours: 24,
+      offlineAfterSeconds: 180,
+      schedulerEnabled: true,
+    });
+  });
+  it("las credenciales salen solo del entorno y se recortan", () => {
+    const w = loadConfig({
+      WHATSAPP_PHONE_NUMBER_ID: " 123 ",
+      WHATSAPP_ACCESS_TOKEN: " tok ",
+      WHATSAPP_SCHEDULER: "false",
+    }).whatsapp;
+    expect(w).toMatchObject({ phoneNumberId: "123", accessToken: "tok", schedulerEnabled: false });
+  });
+  it("http solo hacia localhost (el simulador) y una URL mal escrita detiene el arranque", () => {
+    expect(loadConfig({ WHATSAPP_API_BASE: "http://localhost:3997/v21.0" }).whatsapp.baseUrl).toBe(
+      "http://localhost:3997/v21.0",
+    );
+    expect(() => loadConfig({ WHATSAPP_API_BASE: "http://graph.facebook.com/v21.0" })).toThrow(
+      /https/,
+    );
+    expect(() => loadConfig({ WHATSAPP_API_BASE: "nada" })).toThrow(/URL válida/);
+  });
+});

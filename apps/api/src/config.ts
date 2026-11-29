@@ -37,6 +37,31 @@ export interface BcvConfig {
   schedulerEnabled: boolean;
 }
 
+/**
+ * Notificaciones por WhatsApp (Cloud API de Meta). Las credenciales son de quien opera la plataforma y van SOLO por
+ * entorno: nunca en el repositorio ni en la base de datos.
+ */
+export interface WhatsAppConfig {
+  /** WHATSAPP_API_BASE: raíz de la Graph API. https, o http hacia localhost (el simulador de pruebas). */
+  baseUrl: string;
+  /** WHATSAPP_PHONE_NUMBER_ID: identificador del número emisor en Meta. */
+  phoneNumberId: string | null;
+  /** WHATSAPP_ACCESS_TOKEN: token del sistema (permiso whatsapp_business_messaging). Es un secreto. */
+  accessToken: string | null;
+  /** WHATSAPP_TIMEOUT_MS: espera máxima por envío. */
+  timeoutMs: number;
+  /** WHATSAPP_CHECK_INTERVAL_SECONDS: cada cuánto revisa la API eventos nuevos y envíos pendientes. */
+  checkIntervalSeconds: number;
+  /** WHATSAPP_MAX_ATTEMPTS: intentos por mensaje antes de darlo por fallido. */
+  maxAttempts: number;
+  /** WHATSAPP_EXPIRE_HOURS: un aviso que no se pudo enviar en este tiempo caduca (un «pedido recibido» de ayer ya no sirve). */
+  expireHours: number;
+  /** WHATSAPP_OFFLINE_AFTER_SECONDS: sin latido durante este tiempo = agente sin conexión (igual que el panel). */
+  offlineAfterSeconds: number;
+  /** WHATSAPP_SCHEDULER=false apaga la revisión periódica (las pruebas la invocan a mano). */
+  schedulerEnabled: boolean;
+}
+
 export interface AppConfig {
   databaseUrl: string;
   /** Secreto HS256 con el que Supabase Auth firma los JWT (SUPABASE_JWT_SECRET). */
@@ -58,6 +83,7 @@ export interface AppConfig {
   docsEnabled: boolean;
   notify: NotifyConfig;
   bcv: BcvConfig;
+  whatsapp: WhatsAppConfig;
 }
 
 /** Entero positivo de una variable de entorno; cualquier otra cosa cae al valor por defecto. */
@@ -144,6 +170,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       maxJumpPercent: positiveInt(env.BCV_MAX_JUMP_PERCENT, 25),
       checkIntervalSeconds: positiveInt(env.BCV_CHECK_INTERVAL_SECONDS, 60),
       schedulerEnabled: env.BCV_SCHEDULER?.trim().toLowerCase() !== "false",
+    },
+    whatsapp: {
+      baseUrl: parseSourceUrl(
+        "WHATSAPP_API_BASE",
+        env.WHATSAPP_API_BASE,
+        "https://graph.facebook.com/v21.0",
+      ) as string,
+      phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID?.trim() || null,
+      accessToken: env.WHATSAPP_ACCESS_TOKEN?.trim() || null,
+      timeoutMs: positiveInt(env.WHATSAPP_TIMEOUT_MS, 10_000),
+      checkIntervalSeconds: positiveInt(env.WHATSAPP_CHECK_INTERVAL_SECONDS, 10),
+      maxAttempts: positiveInt(env.WHATSAPP_MAX_ATTEMPTS, 5),
+      expireHours: positiveInt(env.WHATSAPP_EXPIRE_HOURS, 24),
+      offlineAfterSeconds: positiveInt(env.WHATSAPP_OFFLINE_AFTER_SECONDS, 180),
+      schedulerEnabled: env.WHATSAPP_SCHEDULER?.trim().toLowerCase() !== "false",
     },
   };
 }
