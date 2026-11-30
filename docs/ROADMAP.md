@@ -297,7 +297,7 @@ Contexto: la web (Next.js) es nativa de Vercel. La API (NestJS) también puede c
   - **Hecho así (2026-11-30):** `docs/deploy-vercel.md` (por qué la API cabe y qué se resolvió, paso a paso con los comandos, variables de cada proyecto, operación, límites del plan gratis —Hobby es solo no comercial— y cómo volver a Docker) y aviso cruzado al inicio de `docs/deploy.md`.
 
 ### Gate 16
-- [ ] Desde un teléfono en otra red: login, catálogo y un pedido contra la web de Vercel y Supabase en la nube.
+- [x] Desde un teléfono en otra red: login, catálogo y un pedido contra la web de Vercel y Supabase en la nube.
 - [x] Los avisos de agente sin conexión y la tasa automática funcionan sin proceso permanente (solo `pg_cron`); no hay doble envío aunque el cron se solape.
 - [x] Rate limiting compartido comprobado con dos instancias; sin secretos en el repositorio (gitleaks) ni en el bundle de la web.
 
