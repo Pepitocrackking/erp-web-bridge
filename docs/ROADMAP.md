@@ -271,6 +271,71 @@ Rama: `phase-15/saint-validation`
 
 ---
 
+## Backlog v2 (fases 16 a 19)
+
+Decidido el 2026-11-30 con el usuario: el servicio se despliega en **Vercel**, el bot de WhatsApp es un producto aparte, y lo que depende de terceros (un Saint real, la verificación de negocio en Meta) va al final. Orden: 16 despliegue, 17 pulido de la web, 18 pedir por WhatsApp, 19 piloto y producción.
+
+## Fase 16: Despliegue en Vercel
+Rama: `phase-16/vercel-deploy`
+
+Contexto: la web (Next.js) es nativa de Vercel. La API (NestJS) también puede correr allí como función, **pero tiene 3 temporizadores internos con `setInterval`** (`agent-alerts.service.ts`, `rate-auto.service.ts`, `notifications.service.ts`) que no sobreviven en funciones sin servidor, y su rate limiting es en memoria (por instancia). Los cron de Vercel en el plan gratis son como máximo **diarios**: no sirven para el ritmo de 10 a 60 s. Por eso los temporizadores se mueven a endpoints internos y los dispara **`pg_cron` + `pg_net` de Supabase** (gratis, cada minuto). Primero un spike para confirmar que la API cabe.
+
+- [ ] **16.1** Spike de la API como función de Vercel (Node, Fluid compute): handler, tamaño, arranque en frío, pool de `pg` pequeño por instancia contra el pooler de Supabase (puerto 6543), `NODE_EXTRA_CA_CERTS` y TLS verificado. Decisión anotada: si no cabe, API en un host con proceso permanente (Render, Fly, Railway, Cloud Run) y solo la web en Vercel.
+- [ ] **16.2** Los 3 temporizadores pasan a endpoints internos `POST /v1/internal/tick/{rate|alerts|notifications}` protegidos con un secreto de cabecera (comparación en tiempo constante, 404 sin él), idempotentes y seguros ante ejecuciones solapadas (ya reclaman filas con `FOR UPDATE SKIP LOCKED` o columnas atómicas: verificar). El `setInterval` se conserva cuando `*_SCHEDULER=true` (Docker y local).
+- [ ] **16.3** Programar esos endpoints con `pg_cron` + `pg_net` en una migración de Supabase (cada minuto; el secreto va en Vault o en una configuración de la base, nunca en el repositorio). Prueba: los avisos de «agente sin conexión» y la tasa automática salen sin ningún proceso permanente.
+- [ ] **16.4** Rate limiting compartido entre instancias (tabla en Postgres con ventana deslizante o contador atómico; el `ThrottlerGuard` en memoria no limita nada en serverless). Mantener los mismos límites y grupos (`default`, `sync`, `strict`).
+- [ ] **16.5** Web en Vercel: proyecto, `NEXT_PUBLIC_*` en el build, `API_URL`, `DEMO_MODE=false`, dominio de `vercel.app`; en Supabase, **Auth → URL Configuration** con ese dominio (por la Management API `PATCH /config/auth`). Secretos solo en las variables de Vercel (vía `vercel env`, con `scripts/run-with-secrets.mjs`).
+- [ ] **16.6** Humo desplegado: `scripts/smoke-deployed.mjs` (login ES256, catálogo, pedido, tasa, `notifications/status`, anon sin sesión recibe 401) contra la URL pública; el agente real apunta a la API pública (`api.url`).
+- [ ] **16.7** `docs/deploy-vercel.md` (pasos, variables, límites del plan gratis, cómo volver a Docker) y actualizar `docs/deploy.md`.
+
+### Gate 16
+- [ ] Desde un teléfono en otra red: login, catálogo y un pedido contra la web de Vercel y Supabase en la nube.
+- [ ] Los avisos de agente sin conexión y la tasa automática funcionan sin proceso permanente (solo `pg_cron`); no hay doble envío aunque el cron se solape.
+- [ ] Rate limiting compartido comprobado con dos instancias; sin secretos en el repositorio (gitleaks) ni en el bundle de la web.
+
+## Fase 17: Pulido de la web y prueba de usuario
+Rama: `phase-17/web-polish`
+
+- [ ] **17.1** El formulario de `/acceso` conserva lo escrito tras un error del servidor (hoy React lo vacía).
+- [ ] **17.2** Recorrido manual de un comprador y de un administrador contra la nube (móvil y escritorio): lista de hallazgos en `docs/evidence/phase-17.md` y arreglo de los que no sean cosméticos.
+- [ ] **17.3** `/pedidos` del comprador (historial y estado de sus pedidos) y selector de organización para quien pertenece a varias.
+- [ ] **17.4** Accesibilidad y móvil: revisión con Lighthouse (rendimiento, accesibilidad, PWA 100 %) y teclado.
+
+### Gate 17
+- [ ] Un comprador nuevo completa solicitud de acceso, aprobación, pedido y consulta de su historial sin ayuda, en un teléfono.
+- [ ] Lighthouse: accesibilidad ≥ 90 y PWA 100 % en las pantallas principales.
+
+## Fase 18: Pedir por WhatsApp (bot)
+Rama: `phase-18/whatsapp-bot`
+
+Producto aparte del de avisos. **Decisiones al inicio de la fase** (una sola tanda de preguntas): guion y tono de la conversación, qué puede hacer el bot (ver catálogo, pedir, consultar un pedido), cuándo pasa a una persona, y si el cliente se identifica por su teléfono registrado.
+
+- [ ] **18.1** Webhook entrante de WhatsApp Cloud API: verificación `hub.challenge`, firma `X-Hub-Signature-256` con el secreto de la app, idempotencia por id de mensaje, respuesta 200 inmediata y proceso asíncrono. Requiere URL pública con HTTPS (Fase 16).
+- [ ] **18.2** Vínculo teléfono → comprador y cliente: solo números registrados con consentimiento; los desconocidos reciben una respuesta fija y no se crea nada.
+- [ ] **18.3** Motor de conversación con estado en base de datos: buscar producto, armar el pedido, confirmar; **el precio, el total y el crédito los decide siempre la API** (el bot no manda precios).
+- [ ] **18.4** Respuestas con texto libre dentro de la ventana de 24 h y con plantilla fuera de ella; límites por teléfono (anti-abuso) y pasar a una persona.
+- [ ] **18.5** Panel: conversaciones y botón «tomar el control»; el simulador (`scripts/whatsapp-sim.mjs`) recibe y envía mensajes entrantes para las pruebas.
+- [ ] **18.6** E2E con el simulador y documentación `docs/whatsapp-bot.md`.
+
+### Gate 18
+- [ ] Una conversación completa en el simulador crea **un solo** pedido, con el precio y el crédito de la API; un mensaje duplicado o reintentado no lo duplica.
+- [ ] Firma inválida rechazada; un número sin consentimiento no recibe respuesta del bot; sin credenciales en el repositorio.
+
+## Fase 19: Piloto real y producción
+Rama: `phase-19/pilot-and-production`
+
+Depende de terceros: no se puede cerrar sin un comercio piloto y sin la verificación de negocio en Meta. Las tareas se hacen cuando exista el insumo; la fase puede quedar abierta.
+
+- [ ] **19.1** Piloto con un Saint real siguiendo `docs/saint-pilot.md`; guardar el informe de `erp-agent validate` como evidencia y añadir la variante de mapeo de esa versión.
+- [ ] **19.2** Meta en producción: verificación del negocio, número propio, método de pago, plantillas aprobadas y token permanente de usuario del sistema; decidir un número de la plataforma o uno por comercio (si es por comercio, guardar un token por organización).
+- [ ] **19.3** Validar el `ChrystalAdapter` contra un Chrystal real (pasos al final de `docs/chrystal.md`).
+- [ ] **19.4** Supabase de producción: plan Pro (sin pausa), SMTP propio y confirmación de correo, copias de seguridad, rol de base de datos dedicado para la ingesta (hoy `postgres`).
+- [ ] **19.5** Pendientes de seguridad: CSP con nonces, cifrar `agent.yaml` con DPAPI, rotación del token y de la clave del agente.
+
+### Gate 19
+- [ ] Un pedido web real llega a un Saint real como borrador, con las tablas fiscales intactas (conteos antes y después).
+- [ ] Un aviso de WhatsApp real llega a un cliente real con su consentimiento.
+
 ## Backlog posterior
-- Validación real del `SaintAdapter` y de los demás adaptadores con bases de clientes piloto.
-- Despliegue en nube real, CSP con nonces, rate limiting compartido, cifrado DPAPI de `agent.yaml`.
+- Varias claves públicas del agente a la vez; instalador del agente para el primer despliegue; confirmar la actualización del agente por sincronización completada.
+- Estados de entrega de WhatsApp (entregado, leído); sincronizar precios por lista desde el agente; multicompañía en Odoo.

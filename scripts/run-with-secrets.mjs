@@ -77,6 +77,8 @@ export function parseArgs(argv) {
 }
 
 async function main() {
+  // Si quien lee la salida cierra la tubería (p. ej. `| head`), terminar en silencio en vez de caerse con EPIPE.
+  for (const stream of [process.stdout, process.stderr]) stream.on("error", (e) => { if (e.code === "EPIPE") process.exit(0); });
   const { envFile, command } = parseArgs(process.argv.slice(2));
   if (command.length === 0) {
     console.error("uso: node scripts/run-with-secrets.mjs [--env <archivo>] -- <comando> [argumentos...]");
