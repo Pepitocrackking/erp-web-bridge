@@ -79,3 +79,11 @@ func IsUnsafeLogin(err error) bool {
 	var u *UnsafeLoginError
 	return errors.As(err, &u)
 }
+
+// OrderPlanner lo implementan los adaptadores que pueden MOSTRAR, sin ejecutarla, la escritura que harían para un
+// pedido (las sentencias, ya revisadas por su lista blanca). Lo usa el modo de prueba en seco (`erp-agent dry-run`) para
+// que quien valida un ERP real vea qué se escribiría antes de permitir que se escriba nada.
+type OrderPlanner interface {
+	// PlanOrderDraft devuelve las sentencias legibles. Falla si alguna no pasaría la lista blanca.
+	PlanOrderDraft(o OrderDraft) ([]string, error)
+}

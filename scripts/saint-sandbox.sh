@@ -5,6 +5,8 @@
 #   reset     vacía las tablas y recarga el seed original
 #   mutate    cambia precios, stock y un saldo para simular actividad del ERP
 #   checksum  muestra filas y huella de cada tabla
+#   alt       crea SAINT_ALT, una copia con el esquema alterado (columnas y tabla renombradas, una columna faltante)
+#             para probar `erp-agent validate` (Fase 15); `alt-drop` la borra
 #   down      detiene los contenedores y conserva los datos (usa `down -v` a mano para borrarlos)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -49,10 +51,23 @@ case "${1:-}" in
     wait_ready
     sql_file "$TOOLS/checksum.sql"
     ;;
+  alt)
+    wait_ready
+    for f in 01-schema 02-seed 03-fiscal 04-agent-login; do
+      sed 's/SAINT_DEMO/SAINT_ALT/g' "$ROOT/infra/saint-sandbox/init/$f.sql" | docker exec -i saint-sql bash -c '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -b'
+    done
+    sql_file "$TOOLS/alt-schema.sql"
+    echo "SAINT_ALT lista (esquema alterado). Valídala con: erp-agent validate -config <agent.yaml con la base SAINT_ALT>"
+    ;;
+  alt-drop)
+    wait_ready
+    docker exec -i saint-sql bash -c '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -b -Q "IF DB_ID(N''SAINT_ALT'') IS NOT NULL BEGIN ALTER DATABASE SAINT_ALT SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE SAINT_ALT; END"'
+    echo "SAINT_ALT borrada"
+    ;;
   down)
     docker compose down
     ;;
   *)
-    echo "Uso: $0 {up|reset|mutate|checksum|down}" >&2; exit 2
+    echo "Uso: $0 {up|reset|mutate|checksum|alt|alt-drop|down}" >&2; exit 2
     ;;
 esac

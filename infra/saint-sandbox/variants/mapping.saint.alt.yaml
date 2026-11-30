@@ -1,0 +1,16 @@
+# VARIANTE del mapeo de Saint para la base alterada SAINT_ALT (infra/saint-sandbox/tools/alt-schema.sql).
+#
+# Una variante no repite el mapeo: extiende al base y escribe solo lo que cambia (ver docs/saint-validation.md).
+# Esta es un ejemplo real de la mecánica, validado contra el sandbox alterado; NO corresponde a ninguna versión de Saint
+# real. Las variantes de una versión real se escribirán cuando haya una base real con la que validarlas (Fase 15, pendiente).
+
+extends: ../mapping.saint.yaml
+
+product:
+  fields:
+    price_usd: { column: PrecioDetal } # antes Precio1
+    category: { column: "" } # esta base ya no tiene la columna de categoría: el dato se omite
+
+customer:
+  fields:
+    credit_limit_usd: { column: LimiteCredito } # antes LimiteCred
