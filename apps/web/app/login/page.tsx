@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Button, UserIcon } from "../../components/ui";
+import { Alert, Button, UserIcon } from "../../components/ui";
 import { isDemoMode } from "../../lib/demo";
 import { signInDemo } from "./actions";
 import { LoginForm } from "./login-form";
@@ -45,9 +45,9 @@ export default async function LoginPage({
             </Button>
           </form>
           {demoFailed && (
-            <p role="alert" className="mt-3 text-sm text-red-700">
+            <Alert tone="error" className="mt-3">
               No se pudo entrar al modo demo. Inténtalo de nuevo.
-            </p>
+            </Alert>
           )}
         </section>
       )}

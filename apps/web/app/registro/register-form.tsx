@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, UserIcon } from "../../components/ui";
+import { Alert, Button, UserIcon } from "../../components/ui";
 import { useActionState } from "react";
 import type { FormState } from "../../lib/form-state";
 import { register } from "./actions";
@@ -15,7 +15,14 @@ export function RegisterForm({ empresa }: { empresa: string }) {
       <input type="hidden" name="empresa" value={empresa} />
       <label className="flex flex-col gap-1 text-sm font-medium">
         Correo
-        <input name="email" type="email" autoComplete="email" required className={INPUT} />
+        <input
+          name="email"
+          type="email"
+          autoComplete="email"
+          aria-describedby={state.error ? "register-error" : undefined}
+          required
+          className={INPUT}
+        />
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
         Contraseña (mínimo 8 caracteres)
@@ -23,21 +30,18 @@ export function RegisterForm({ empresa }: { empresa: string }) {
           name="password"
           type="password"
           autoComplete="new-password"
+          aria-describedby={state.error ? "register-error" : undefined}
           minLength={8}
           required
           className={INPUT}
         />
       </label>
       {state.error && (
-        <p role="alert" className="text-sm text-red-700">
+        <Alert tone="error" id="register-error">
           {state.error}
-        </p>
+        </Alert>
       )}
-      {state.info && (
-        <p role="status" className="text-sm text-emerald-800">
-          {state.info}
-        </p>
-      )}
+      {state.info && <Alert tone="success">{state.info}</Alert>}
       <Button type="submit" loading={pending} icon={<UserIcon className="size-4" />}>
         {pending ? "Creando cuenta…" : "Crear cuenta"}
       </Button>

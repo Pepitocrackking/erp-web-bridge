@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { fetchMembership } from "../../../lib/catalog";
 import { SOURCE_LABEL, fetchMyRecipient } from "../../../lib/notifications";
 import { createClient } from "../../../lib/supabase/server";
+import { Alert } from "../../../components/ui";
 import { SignOutButton } from "../../sign-out-button";
 import { revokeMyConsent, saveMyPhone } from "./actions";
 
@@ -51,16 +52,8 @@ export default async function MyNotificationsPage({
         </div>
       </header>
 
-      {ok && (
-        <p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">
-          {ok}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-800">
-          {error}
-        </p>
-      )}
+      {ok && <Alert tone="success">{ok}</Alert>}
+      {error && <Alert tone="error">{error}</Alert>}
 
       <p className="text-sm text-slate-700">
         Si quieres, te escribimos por WhatsApp cuando recibamos tu pedido, cuando llegue al sistema

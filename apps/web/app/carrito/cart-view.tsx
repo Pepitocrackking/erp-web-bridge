@@ -3,7 +3,16 @@
 import { formatBs, formatUsd } from "@erp-web-bridge/shared-types";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { BuyIcon, Button, ButtonLink, CartIcon, DeleteIcon } from "../../components/ui";
+import {
+  Alert,
+  BuyIcon,
+  Button,
+  ButtonLink,
+  CartIcon,
+  DeleteIcon,
+  notify,
+  useConfirm,
+} from "../../components/ui";
 import { tierNotes, type Quote } from "../../lib/quote";
 import type { OrderFailure } from "../../lib/orders";
 import { useCart } from "../../lib/use-cart";
@@ -11,6 +20,7 @@ import { placeOrder, quoteCart, type PlacedOrder } from "./actions";
 
 export function CartView({ userId, orgName }: { userId: string; orgName: string }) {
   const cart = useCart(userId);
+  const ask = useConfirm();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [failure, setFailure] = useState<OrderFailure | null>(null);
@@ -94,6 +104,7 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
       if (result.ok) {
         cart.clear();
         setPlaced(result.order);
+        notify.success("Pedido recibido");
       } else {
         setFailure(result.failure);
       }
@@ -102,14 +113,10 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
 
   return (
     <div className="flex flex-col gap-6">
-      {loadError && (
-        <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-800">
-          {loadError}
-        </p>
-      )}
+      {loadError && <Alert tone="error">{loadError}</Alert>}
 
       {quote && quote.unavailableSkus.length > 0 && (
-        <div role="alert" className="rounded bg-amber-50 p-3 text-sm text-amber-900">
+        <Alert tone="warning">
           <p>Estos productos ya no están disponibles y hay que quitarlos para enviar el pedido:</p>
           <ul className="mt-1 list-inside list-disc">
             {quote.unavailableSkus.map((sku) => (
@@ -126,7 +133,7 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
               </li>
             ))}
           </ul>
-        </div>
+        </Alert>
       )}
 
       <table className="w-full text-left text-sm">
@@ -243,14 +250,10 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
             <dd />
           </dl>
           {quote.exceedsCredit && (
-            <p
-              role="alert"
-              className="mt-3 rounded bg-red-50 p-3 text-sm text-red-800"
-              data-testid="over-credit"
-            >
+            <Alert tone="error" className="mt-3" data-testid="over-credit">
               Este pedido supera tu crédito disponible por {formatUsd(quote.overByUsd)}. Reduce
               cantidades o quita productos para poder enviarlo.
-            </p>
+            </Alert>
           )}
         </section>
       )}
@@ -267,11 +270,7 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
       </label>
 
       {failure && (
-        <div
-          role="alert"
-          className="rounded bg-red-50 p-3 text-sm text-red-800"
-          data-testid="order-failure"
-        >
+        <Alert tone="error" data-testid="order-failure">
           <p className="font-medium">{failure.message}</p>
           {failure.code === "credit_limit_exceeded" && (
             <p>
@@ -279,7 +278,7 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
               {formatUsd(failure.credit.availableUsd)}.
             </p>
           )}
-        </div>
+        </Alert>
       )}
 
       <div className="flex flex-wrap items-center gap-4">
@@ -295,7 +294,15 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => cart.clear()}
+          onClick={async () => {
+            const accepted = await ask({
+              title: "¿Vaciar el carrito?",
+              message: "Se quitarán todos los productos. No se puede deshacer.",
+              confirmLabel: "Sí, vaciar",
+              tone: "danger",
+            });
+            if (accepted) cart.clear();
+          }}
           icon={<DeleteIcon className="size-4" />}
         >
           Vaciar carrito

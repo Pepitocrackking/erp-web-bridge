@@ -1,4 +1,10 @@
+export { Alert } from "./alert";
+export type { AlertProps, AlertTone } from "./alert";
 export { Button, ButtonLink, buttonVariants } from "./button";
 export type { ButtonLinkProps, ButtonProps } from "./button";
 export { cn } from "./cn";
+export { ConfirmProvider, useConfirm } from "./confirm-dialog";
+export type { ConfirmOptions } from "./confirm-dialog";
 export * from "./icons";
+export { UiProvider } from "./provider";
+export { notify, Toaster } from "./toast";

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { formatBs, formatUsd, type ProductPricing } from "@erp-web-bridge/shared-types";
-import { AddIcon, Button } from "../../components/ui";
+import { AddIcon, Button, notify } from "../../components/ui";
 import { liveQuote, parseQuantityInput } from "../../lib/live-price";
 import { useCart } from "../../lib/use-cart";
 
@@ -23,7 +23,6 @@ export function AddToCart({
 }) {
   const cart = useCart(userId);
   const [quantity, setQuantity] = useState("1");
-  const [added, setAdded] = useState(false);
 
   const parsed = parseQuantityInput(quantity);
   const valid = parsed !== null;
@@ -37,8 +36,7 @@ export function AddToCart({
         e.preventDefault();
         if (parsed === null || disabled) return;
         cart.add(sku, parsed);
-        setAdded(true);
-        window.setTimeout(() => setAdded(false), 1500);
+        notify.success(`Agregado al carrito: ${parsed} × ${name}`);
       }}
     >
       <div className="flex items-center gap-2">
@@ -61,9 +59,6 @@ export function AddToCart({
         >
           Agregar
         </Button>
-        <span role="status" className="text-xs text-emerald-800">
-          {added ? "Agregado" : ""}
-        </span>
       </div>
       {/* Región en vivo: anuncia el nuevo total al cambiar la cantidad sin robar el foco. */}
       <div

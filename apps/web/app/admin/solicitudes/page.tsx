@@ -4,6 +4,7 @@ import { fetchActiveCustomers, fetchPendingRequests, suggestCustomer } from "../
 import { fetchMembership } from "../../../lib/catalog";
 import { createClient } from "../../../lib/supabase/server";
 import { approveRequest, rejectRequest } from "./actions";
+import { Alert } from "../../../components/ui";
 import { SignOutButton } from "../../sign-out-button";
 
 export const metadata = { title: "Solicitudes de acceso · ERP Web Bridge" };
@@ -49,9 +50,9 @@ export default async function RequestsPage({
       </header>
 
       {ok && (
-        <p role="status" className="mb-4 rounded bg-emerald-50 p-3 text-sm text-emerald-800">
+        <Alert tone="success" className="mb-4">
           {ok}
-        </p>
+        </Alert>
       )}
 
       {requests.length === 0 ? (
@@ -81,9 +82,9 @@ export default async function RequestsPage({
                   )}
                 </div>
                 {error && errorId === r.id && (
-                  <p role="alert" className="mb-3 text-sm text-red-700">
+                  <Alert tone="error" className="mb-3">
                     {error}
-                  </p>
+                  </Alert>
                 )}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                   <form action={approveRequest} className="flex flex-1 flex-wrap items-end gap-2">

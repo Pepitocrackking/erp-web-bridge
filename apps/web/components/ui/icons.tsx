@@ -5,6 +5,9 @@
  */
 export {
   AlertTriangle as AlertIcon,
+  CircleAlert as ErrorIcon,
+  Info as InfoIcon,
+  X as CloseIcon,
   Check as CheckIcon,
   CircleDollarSign as DollarIcon,
   CreditCard as BuyIcon,

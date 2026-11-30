@@ -18,6 +18,8 @@
   --color-danger-800: var(--color-red-800);
   --color-warn-50: var(--color-amber-50);
   --color-warn-900: var(--color-amber-900);
+  --color-info-50: var(--color-sky-50);
+  --color-info-900: var(--color-sky-900);
   --color-ink: var(--color-slate-900);
   --color-ink-muted: var(--color-slate-600);
   --color-line: var(--color-slate-300);

@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { UiProvider } from "../components/ui";
 import { OfflineBanner, RegisterServiceWorker } from "./pwa";
 
 export const metadata: Metadata = {
@@ -20,9 +21,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es">
       <body>
-        <OfflineBanner />
-        {children}
-        <RegisterServiceWorker />
+        <UiProvider>
+          <OfflineBanner />
+          {children}
+          <RegisterServiceWorker />
+        </UiProvider>
       </body>
     </html>
   );

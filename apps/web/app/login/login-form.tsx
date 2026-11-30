@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, LoginIcon } from "../../components/ui";
+import { Alert, Button, LoginIcon } from "../../components/ui";
 import { useActionState } from "react";
 import { signIn, type LoginState } from "./actions";
 
@@ -16,6 +16,7 @@ export function LoginForm() {
           name="email"
           type="email"
           autoComplete="email"
+          aria-describedby={state.error ? "login-error" : undefined}
           required
           className="rounded border border-slate-300 px-3 py-2 text-base font-normal"
         />
@@ -26,14 +27,15 @@ export function LoginForm() {
           name="password"
           type="password"
           autoComplete="current-password"
+          aria-describedby={state.error ? "login-error" : undefined}
           required
           className="rounded border border-slate-300 px-3 py-2 text-base font-normal"
         />
       </label>
       {state.error && (
-        <p role="alert" className="text-sm text-red-700">
+        <Alert tone="error" id="login-error">
           {state.error}
-        </p>
+        </Alert>
       )}
       <Button type="submit" loading={pending} icon={<LoginIcon className="size-4" />}>
         {pending ? "Entrando…" : "Entrar"}

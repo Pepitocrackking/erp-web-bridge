@@ -16,6 +16,7 @@ import {
   logPhone,
 } from "../../../lib/notifications";
 import { createClient } from "../../../lib/supabase/server";
+import { Alert } from "../../../components/ui";
 import { SignOutButton } from "../../sign-out-button";
 import {
   addStaffRecipient,
@@ -102,14 +103,14 @@ export default async function NotificationsPage({
       </header>
 
       {ok && (
-        <p role="status" className="mb-4 rounded bg-emerald-50 p-3 text-sm text-emerald-800">
+        <Alert tone="success" className="mb-4">
           {ok}
-        </p>
+        </Alert>
       )}
       {error && (
-        <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-sm text-red-800">
+        <Alert tone="error" className="mb-4">
           {error}
-        </p>
+        </Alert>
       )}
 
       <section aria-labelledby="estado" className="mb-10">

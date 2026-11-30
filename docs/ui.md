@@ -55,8 +55,32 @@ nombres de dominio: `CartIcon`, `LogoutIcon`, `LoginIcon`, `SearchIcon`, `Dollar
 Para uno nuevo, añade una línea ahí; no importes `lucide-react` directamente en las pantallas.
 Tamaño habitual dentro de un botón: `className="size-4"`.
 
+## Alertas y avisos
+
+Tres piezas, cada una para un caso:
+
+| Pieza | Úsala para | Se queda en pantalla |
+| --- | --- | --- |
+| `<Alert tone="error">` (también `warning`, `success`, `info`) | Mensajes que el usuario debe poder releer: errores de un formulario, resultado de una acción de servidor, avisos del carrito | Sí |
+| `notify.success("texto")` (también `error`, `warning`, `info`; sonner) | Confirmaciones breves de algo que acaba de pasar: «Agregado al carrito», «Pedido recibido» | No: desaparece en 4 s (los errores, en 8 s) |
+| `const ask = useConfirm()` | Preguntar antes de una acción destructiva: `if (await ask({ title, message, tone: "danger" })) …` | Hasta que responda |
+
+- **`Alert`** pone `role="alert"` en errores y avisos (el lector de pantalla los interrumpe) y
+  `role="status"` en éxito e información. El icono es decorativo: el texto debe bastar solo. Para
+  un error de formulario, dale un `id` y ponlo en el `aria-describedby` de los campos.
+- **`notify`** solo se llama desde código de cliente (manejadores, efectos). Para un mensaje que
+  llega por `?ok=`/`?error=` desde una página de servidor, usa `Alert`.
+- **`useConfirm`** abre un `<dialog>` modal nativo: el resto de la página queda inerte, el foco no
+  se escapa, Esc y el clic en el fondo cancelan, y al cerrar el foco vuelve al botón que lo abrió. En
+  `tone: "danger"` el foco empieza en «Cancelar». Llama `ask` a lo que devuelve `useConfirm()`: la
+  guarda de pruebas prohíbe cualquier `confirm(` suelto.
+- **Nunca** `alert()`, `confirm()` ni `prompt()` del navegador: `test/no-native-dialogs.spec.tsx`
+  revisa todo `app/`, `components/` y `lib/` y falla si aparece uno.
+- `UiProvider` (en `app/layout.tsx`) monta el contenedor de avisos y el diálogo; `useConfirm` fuera
+  de él lanza un error claro.
+
 ## Qué falta (otras tareas de la Fase 17)
 
-Las alertas y los avisos (`sonner` y el diálogo propio) llegan con la tarea 17.4; los botones
-sueltos de las pantallas secundarias del panel (precios, notificaciones, simulador) se irán
-migrando al tocarlas.
+Los botones sueltos de `admin/precios`, `admin/notificaciones`, `admin/solicitudes` y
+`cuenta/notificaciones` siguen siendo `<button>` con clases propias (sus mensajes ya usan `Alert`);
+se migrarán al tocarlas.

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, CheckIcon } from "../../components/ui";
+import { Alert, Button, CheckIcon } from "../../components/ui";
 import { useActionState } from "react";
 import type { AccessFields } from "../../lib/access";
 import type { FormState } from "../../lib/form-state";
@@ -21,13 +21,20 @@ export function AccessForm({ empresa }: { empresa: string }) {
         <input
           name="empresa"
           defaultValue={fields?.empresa ?? empresa}
+          aria-describedby={state.error ? "access-error" : undefined}
           required
           className={INPUT}
         />
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
         RIF o cédula (como lo tiene tu proveedor)
-        <input name="taxId" defaultValue={fields?.taxId} required className={INPUT} />
+        <input
+          name="taxId"
+          defaultValue={fields?.taxId}
+          aria-describedby={state.error ? "access-error" : undefined}
+          required
+          className={INPUT}
+        />
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
         Razón social (opcional)
@@ -40,6 +47,7 @@ export function AccessForm({ empresa }: { empresa: string }) {
           <input
             name="whatsappPhone"
             defaultValue={fields?.whatsappPhone}
+            aria-describedby={state.error ? "access-error" : undefined}
             placeholder="+58 414 1234567"
             className={INPUT}
           />
@@ -58,9 +66,9 @@ export function AccessForm({ empresa }: { empresa: string }) {
         </label>
       </fieldset>
       {state.error && (
-        <p role="alert" className="text-sm text-red-700">
+        <Alert tone="error" id="access-error">
           {state.error}
-        </p>
+        </Alert>
       )}
       <Button type="submit" loading={pending} icon={<CheckIcon className="size-4" />}>
         {pending ? "Enviando…" : "Solicitar acceso"}
