@@ -7,7 +7,7 @@ interface Seen {
   method?: string;
   url?: string;
   auth?: string;
-  body: any;
+  body: { template?: { components?: unknown[] } } & Record<string, unknown>;
 }
 
 describe("WhatsAppCloudNotifier", () => {
@@ -104,7 +104,7 @@ describe("WhatsAppCloudNotifier", () => {
 
   it("una plantilla sin parámetros no manda componentes", async () => {
     await make().send({ ...msg, params: [] });
-    expect(seen[0]!.body.template.components).toEqual([]);
+    expect(seen[0]!.body.template?.components).toEqual([]);
   });
 
   it("isConfigured exige el número y el token, y sin ellos no sale ninguna petición", async () => {
