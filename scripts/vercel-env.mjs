@@ -9,11 +9,12 @@
 //   --secret CLAVE     igual, pero tipo «sensitive»: Vercel no vuelve a mostrar el valor.
 // Nunca imprime valores. Las variables solo aplican a despliegues NUEVOS: redespliega después.
 
+async function main() {
 const argv = process.argv.slice(2);
 const token = process.env.VERCEL_TOKEN;
 if (!token) {
   console.error("ERROR: falta VERCEL_TOKEN (ejecuta esto con run-with-secrets.mjs)");
-  process.exit(1);
+  return 1;
 }
 
 const entries = [];
@@ -26,7 +27,7 @@ for (let i = 0; i < argv.length; i++) {
     const value = process.env[key];
     if (!value) {
       console.error(`ERROR: ${key} no está en el entorno`);
-      process.exit(1);
+      return 1;
     }
     entries.push({ key, value, type: a === "--secret" ? "sensitive" : "encrypted" });
   } else if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(a)) {
@@ -34,12 +35,12 @@ for (let i = 0; i < argv.length; i++) {
     entries.push({ key: a.slice(0, eq), value: a.slice(eq + 1), type: "encrypted" });
   } else {
     console.error(`ERROR: argumento no entendido: ${a}`);
-    process.exit(1);
+    return 1;
   }
 }
 if (!project || entries.length === 0) {
   console.error("uso: vercel-env.mjs --project <nombre> CLAVE=valor | --public CLAVE | --secret CLAVE ...");
-  process.exit(1);
+  return 1;
 }
 
 const api = (method, route, body) =>
@@ -52,7 +53,7 @@ const api = (method, route, body) =>
 const p = await api("GET", `/v9/projects/${project}`);
 if (!p.json.id) {
   console.error(`ERROR: proyecto ${project} no encontrado (${p.status})`);
-  process.exit(1);
+  return 1;
 }
 let failed = 0;
 for (const e of entries) {
@@ -61,4 +62,8 @@ for (const e of entries) {
   if (!ok) failed++;
   console.log(`${e.key.padEnd(28)} ${e.type.padEnd(9)} ${r.status} ${ok ? "ok" : (r.json.error?.message ?? "error")}`);
 }
-process.exit(failed ? 1 : 0);
+return failed ? 1 : 0;
+  return 0;
+}
+
+process.exitCode = await main();
