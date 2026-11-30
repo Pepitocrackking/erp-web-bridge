@@ -266,8 +266,8 @@ Rama: `phase-15/saint-validation`
 - [x] **15.3** Guía de piloto: checklist, permisos mínimos del login y plan de reversión.
 
 ### Gate 15
-- [ ] La herramienta detecta correctamente un esquema con columnas faltantes o renombradas (sandbox alterado).
-- [ ] La validación contra una base real queda pendiente de un cliente piloto: se documenta, no se simula.
+- [x] La herramienta detecta correctamente un esquema con columnas faltantes o renombradas (sandbox alterado).
+- [x] La validación contra una base real queda pendiente de un cliente piloto: se documenta, no se simula.
 
 ---
 
