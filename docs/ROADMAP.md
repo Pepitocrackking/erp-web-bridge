@@ -263,7 +263,7 @@ Rama: `phase-15/saint-validation`
 
 - [x] **15.1** Herramienta de descubrimiento de esquema de solo lectura que compara una base Saint real con el mapeo y genera un informe.
 - [x] **15.2** Variantes de mapeo por versión de Saint y modo de prueba en seco (dry-run) del agente.
-- [ ] **15.3** Guía de piloto: checklist, permisos mínimos del login y plan de reversión.
+- [x] **15.3** Guía de piloto: checklist, permisos mínimos del login y plan de reversión.
 
 ### Gate 15
 - [ ] La herramienta detecta correctamente un esquema con columnas faltantes o renombradas (sandbox alterado).
