@@ -1809,3 +1809,49 @@ describe("auditoría estructural de seguridad", () => {
     assert.deepEqual(rows, [], `vistas sin security_invoker: ${rows.map((r) => r.v).join(", ")}`);
   });
 });
+
+describe("planificador de la API (pg_cron + pg_net, Fase 16)", () => {
+  it("los tres trabajos están programados y activos", async () => {
+    const { rows } = await pool.query(
+      "SELECT jobname, schedule, active FROM cron.job WHERE jobname LIKE 'erp-tick-%' ORDER BY jobname",
+    );
+    assert.deepEqual(rows, [
+      { jobname: "erp-tick-alerts", schedule: "* * * * *", active: true },
+      { jobname: "erp-tick-notifications", schedule: "10 seconds", active: true },
+      { jobname: "erp-tick-rate", schedule: "* * * * *", active: true },
+    ]);
+  });
+
+  it("nadie salvo el propietario puede llamar a la función que hace las peticiones", async () => {
+    const { rows } = await pool.query(
+      `SELECT r AS role, has_function_privilege(r, 'private.call_internal_tick(text)', 'EXECUTE') AS can
+         FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) r`,
+    );
+    assert.deepEqual(
+      rows.filter((r) => r.can),
+      [],
+      "ningún rol de la API debe poder ejecutarla",
+    );
+  });
+
+  it("solo acepta los tres trabajos conocidos (no sirve para pedir rutas arbitrarias)", async () => {
+    for (const job of ["../admin", "rate/../x", "", "RATE", "otro"]) {
+      await assert.rejects(
+        pool.query("SELECT private.call_internal_tick($1)", [job]),
+        /trabajo desconocido/,
+        `debía rechazar «${job}»`,
+      );
+    }
+  });
+
+  it("sin el secreto y la URL en Vault no hace nada (pila local, CI y Docker no cambian)", async () => {
+    const { rows } = await pool.query(
+      "SELECT count(*)::int AS n FROM vault.secrets WHERE name IN ('internal_tick_secret', 'internal_api_url')",
+    );
+    if (rows[0].n > 0) return; // un entorno con el planificador ya configurado: no se toca
+    for (const job of ["rate", "alerts", "notifications"]) {
+      const r = await pool.query("SELECT private.call_internal_tick($1) AS id", [job]);
+      assert.equal(r.rows[0].id, null);
+    }
+  });
+});
