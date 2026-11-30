@@ -32,6 +32,22 @@ services:
       NOTIFY_WEBHOOK_SECRET: ${NOTIFY_WEBHOOK_SECRET:-}
       NOTIFY_OFFLINE_AFTER_SECONDS: ${NOTIFY_OFFLINE_AFTER_SECONDS:-180}
       NOTIFY_CHECK_INTERVAL_SECONDS: ${NOTIFY_CHECK_INTERVAL_SECONDS:-60}
+      # Tasa BCV automática (ver docs/bcv-rate.md). Los valores por defecto son los de la API; BCV_FALLBACK_URL vacía apaga el respaldo.
+      BCV_URL: ${BCV_URL:-https://www.bcv.org.ve/}
+      BCV_FALLBACK_URL: ${BCV_FALLBACK_URL-https://ve.dolarapi.com/v1/dolares/oficial}
+      BCV_TIMEOUT_MS: ${BCV_TIMEOUT_MS:-}
+      BCV_MAX_JUMP_PERCENT: ${BCV_MAX_JUMP_PERCENT:-}
+      BCV_CHECK_INTERVAL_SECONDS: ${BCV_CHECK_INTERVAL_SECONDS:-}
+      BCV_SCHEDULER: ${BCV_SCHEDULER:-}
+      # Avisos por WhatsApp (ver docs/whatsapp.md). Sin las dos primeras, los avisos esperan en la cola y caducan.
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_API_BASE: ${WHATSAPP_API_BASE:-https://graph.facebook.com/v21.0}
+      WHATSAPP_CHECK_INTERVAL_SECONDS: ${WHATSAPP_CHECK_INTERVAL_SECONDS:-}
+      WHATSAPP_MAX_ATTEMPTS: ${WHATSAPP_MAX_ATTEMPTS:-}
+      WHATSAPP_EXPIRE_HOURS: ${WHATSAPP_EXPIRE_HOURS:-}
+      WHATSAPP_OFFLINE_AFTER_SECONDS: ${WHATSAPP_OFFLINE_AFTER_SECONDS:-}
+      WHATSAPP_SCHEDULER: ${WHATSAPP_SCHEDULER:-}
     # Contenedor de solo lectura: la API no escribe en disco.
     read_only: true
     cap_drop: [ALL]

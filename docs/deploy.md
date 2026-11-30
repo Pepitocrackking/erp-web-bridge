@@ -42,7 +42,7 @@ comercio:  erp-agent ──HTTPS──▶  API (contenedor)  ──▶  Supabase
 cp .env.production.example .env.production      # completa con los datos de arriba
 ```
 
-`.env.production` **no se versiona**. Valores a revisar: `TRUST_PROXY=1` si hay un balanceador o proxy delante (para que el rate limit use la IP real del cliente), `DOCS_ENABLED=false` si no quieres publicar `/docs`, y **`DEMO_MODE=false`** (con `true` se habilita el acceso demo con claves de desarrollo). Variables opcionales de aviso por webhook: [agent-alerts.md](agent-alerts.md).
+`.env.production` **no se versiona**. Valores a revisar: `TRUST_PROXY=1` si hay un balanceador o proxy delante (para que el rate limit use la IP real del cliente), `DOCS_ENABLED=false` si no quieres publicar `/docs`, y **`DEMO_MODE=false`** (con `true` se habilita el acceso demo con claves de desarrollo). Variables opcionales de aviso por webhook: [agent-alerts.md](agent-alerts.md). Para los avisos por WhatsApp (`WHATSAPP_PHONE_NUMBER_ID` y `WHATSAPP_ACCESS_TOKEN`, secretos) y la tasa BCV, ver [whatsapp.md](whatsapp.md) y [bcv-rate.md](bcv-rate.md): el compose ya las pasa a la API.
 
 ## 3. Levantar API y web
 
