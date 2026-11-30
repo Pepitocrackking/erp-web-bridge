@@ -59,6 +59,11 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
         </div>
         <div className="flex items-center gap-4 text-sm">
           {membership.role === "customer" && <CartLink userId={user.id} />}
+          {membership.role === "customer" && (
+            <Link href="/cuenta/notificaciones" className="underline">
+              Avisos por WhatsApp
+            </Link>
+          )}
           {membership.role !== "customer" && (
             <Link href="/admin" className="underline">
               Panel

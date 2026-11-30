@@ -236,6 +236,11 @@ export function AdminDashboard({
               Precios y listas
             </Link>
           )}
+          {canSetRate && (
+            <Link href="/admin/notificaciones" className="underline">
+              Avisos por WhatsApp
+            </Link>
+          )}
           <Link href="/catalogo" className="underline">
             Catálogo
           </Link>

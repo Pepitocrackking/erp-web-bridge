@@ -3,11 +3,11 @@
 Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo lee `retomar`. Se importa desde `CLAUDE.md`, así que se carga solo tras un `/clear`.
 
 ## Posición
-- **Fase actual:** **Fase 13: ChrystalAdapter** cerrada (Gate en verde, 2026-11-29; rama `phase-13/chrystal-adapter`, PR y merge en curso). Siguiente: **Fase 14: Notificaciones por WhatsApp** (`phase-14/whatsapp`). Fase 12 cerrada y fusionada (PR #13, CI en verde). El usuario pidió hacer **todo el backlog v1** (fases 9 a 15 del ROADMAP).
-- **Última tarea completada:** 13.4 (`erp.type: chrystal`, E2E `e2e/orders-to-chrystal.spec.ts`, `docs/chrystal.md` con la advertencia de no validado). Antes, 13.3 (borradores idempotentes con lista blanca de sentencias y verificación del rol), 13.2 (lectura con mapeo) y 13.1 (sandbox supuesto en PostgreSQL con los mismos datos).
-- **Estado:** Fase 13 completa y verificada; falta solo fusionar su PR y arrancar la Fase 14 sin preguntar. **El usuario autorizó (2026-11-29) a no preguntar nunca y usar siempre la opción recomendada, y a pasar solo a la fase siguiente al cerrar cada una (hasta la 15).**
-- **Decisiones de la Fase 13 (2026-11-29, ya resueltas):** (1) «Motor SQL genérico» = PostgreSQL, único dialecto probado (`dialect: postgres` en el mapeo; otro motor exige añadir y probar su dialecto). (2) Esquema supuesto en español, distinto al de Saint a propósito (`activo` = `'S'/'N'`, identificadores en minúsculas). (3) El rol del agente tampoco puede modificar ni borrar sus propios borradores (más estricto que Saint). (4) El adaptador avisa en el registro, en cada arranque, que NO está validado contra un Chrystal real. (5) Dependencia nueva `pgx/v5` (driver `pgx`).
-- **Trampas de la Fase 13:** los scripts de init de `infra/chrystal-sandbox/init/` solo corren al crear el volumen: para recargarlos, `bash scripts/chrystal-sandbox.sh reset`. Las pruebas Go de Chrystal necesitan `CHRYSTAL_TEST_DSN` y `CHRYSTAL_AGENT_TEST_DSN`; el E2E se omite si el contenedor `chrystal-db` no responde. Los ids de pedido de las pruebas deben caber en `id_web` (64). El `INSERT` de la cabecera usa `nextval` dentro del INSERT (permitido); un `SELECT` con `nextval` lo veta la lista blanca.
+- **Fase actual:** **Fase 14: Notificaciones por WhatsApp** cerrada (Gate en verde, 2026-11-29; rama `phase-14/whatsapp`, PR y merge en curso). Siguiente: **Fase 15: Validación del SaintAdapter** (`phase-15/saint-validation`), la última del backlog v1. Fase 13 cerrada y fusionada (PR #14, CI en verde). El usuario pidió hacer **todo el backlog v1** (fases 9 a 15 del ROADMAP).
+- **Última tarea completada:** 14.4 (panel `/admin/notificaciones`, página del comprador `/cuenta/notificaciones`, teléfono y consentimiento al pedir acceso, E2E `e2e/whatsapp.spec.ts` con 10 pruebas, `docs/whatsapp.md`). Antes, 14.3 (destinatarios con consentimiento, cola con reintentos y caducidad), 14.2 (eventos por triggers, `NotificationsService`) y 14.1 (puerto `Notifier`, proveedor WhatsApp Cloud API, simulador local).
+- **Estado:** Fase 14 completa y verificada; falta solo fusionar su PR y arrancar la Fase 15 sin preguntar. **El usuario autorizó (2026-11-29) a no preguntar nunca y usar siempre la opción recomendada, y a pasar solo a la fase siguiente al cerrar cada una (hasta la 15).**
+- **Decisiones de la Fase 14 (2026-11-29, ya resueltas):** (1) Credenciales de WhatsApp globales de la plataforma, solo por entorno (`WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`); nunca en el repo ni en la base. (2) Avisos apagados por defecto por organización; al encenderlos no se envía lo anterior. (3) Consentimiento = fila en `notification_recipients` (`consent_at`, sin `revoked_at`); sin fila no hay mensaje; se re-comprueba al enviar. (4) Eventos por triggers de base de datos (`web_orders`, `customer_access_requests`) y detección del agente sin conexión en la API: así se cubre también la aprobación de accesos, que va por PostgREST. (5) Solo mensajes de plantilla; el comprador no recibe detalles internos de un rechazo. (6) El nombre de plantilla admite hasta 255 caracteres (límite de las expresiones regulares de PostgreSQL).
+- **Trampas de la Fase 14:** una API ya corriendo en el 3001 sin las variables `WHATSAPP_*` hace fallar el E2E (Playwright la reutiliza): pararla antes. `e2e/whatsapp.spec.ts` es `describe.serial`: no se puede correr una prueba suelta con `-g`. `scripts/whatsapp-sim.mjs` duplica el texto de las plantillas de `shared-types` (una prueba de `shared-types` lo comprueba). Next añade su propio `role="alert"`: filtrar por texto. El formulario de `/acceso` se vacía tras un error del servidor (pendiente). En las pruebas, `updated_at` de la cola lo pisa un trigger: usar `session_replication_role = replica` para fijarlo.
 
 ## Decisiones de la v1 (2026-11-27, ya resueltas, no volver a preguntar)
 - **Orden:** 9 tasa BCV, 10 precios escalonados, 11 autoactualización del agente, 12 OdooAdapter, 13 ChrystalAdapter, 14 WhatsApp, 15 validación de Saint (de menor a mayor riesgo).
@@ -99,15 +99,24 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
   - **Cifras:** Go 18 paquetes con `-race` (Odoo: 17 unitarias + 5 contra el sandbox), Playwright 75 (+6 saltadas); TypeScript sin cambios (shared-types 132, web 123, API 302, RLS 68).
   - Backlog que quedó fuera: multicompañía; existencias por almacén; sincronizar `product.pricelist`; migrar a la API JSON-2 cuando se retire `/jsonrpc`.
 
-- **Fase 13** (PR de `phase-13/chrystal-adapter`, 2026-11-29): ChrystalAdapter sobre un sandbox **supuesto**. Evidencia en `docs/evidence/phase-13.md`; guía en `docs/chrystal.md`. ⚠ **No validado contra un Chrystal real.**
+- **Fase 13** (PR #14, fusionado el 2026-11-29, CI en verde): ChrystalAdapter sobre un sandbox **supuesto**. Evidencia en `docs/evidence/phase-13.md`; guía en `docs/chrystal.md`. ⚠ **No validado contra un Chrystal real.**
   - **Sandbox:** perfil `chrystal` del `docker-compose.yml` (`chrystal-db`, PostgreSQL 16, puerto 15432, base `chrystal_demo`), `scripts/chrystal-sandbox.sh|ps1` (`up|reset|status|psql|down`), `infra/chrystal-sandbox/` (`init/01-schema.sql`, `02-seed.sql` generado por `tools/gen-seed.mjs` desde el catálogo compartido, `03-agent-role.sql`, `mapping.chrystal.yaml`). Credenciales de desarrollo: `chrystal/chrystal_demo_2026` (propietario) y `erp_agent/agent_demo_2026`.
   - **Agente:** `packages/erp-agent/internal/erp/chrystal/` (`mapping.go`, `mapping_orders.go`, `adapter.go`, `orders.go`, `guard.go`, `permissions.go`); `erp.TypeChrystal`; `config.Chrystal` (`erp.chrystal.dsn|mapping_file`, `ERP_AGENT_CHRYSTAL_DSN`); `agent.NewERP` lo instancia (driver `pgx`).
   - **Cifras:** Go 19 paquetes con `-race` (Chrystal: 6 unitarias + 5 contra el sandbox), Playwright 76 (+6 saltadas); TypeScript sin cambios (shared-types 132, web 123, API 302, RLS 68, scripts 16).
   - Backlog que quedó fuera: validar con una base real (pasos en `docs/chrystal.md`); otros dialectos SQL; existencias por almacén.
 
+- **Fase 14** (PR de `phase-14/whatsapp`, 2026-11-29): notificaciones por WhatsApp. Evidencia en `docs/evidence/phase-14.md`; guía en `docs/whatsapp.md`.
+  - **Datos:** migración `20261129000200_notifications.sql` (`notification_settings`, `notification_templates`, `notification_recipients`, `notification_events`, `notification_outbox`, `retry_notification`, triggers `private.emit_order_notification` y `private.emit_access_notification`, `organizations.agent_offline_wa_notified_at`, teléfono y consentimiento en `customer_access_requests` y en `request_customer_access`).
+  - **API:** `apps/api/src/notifications/` (`notifier.ts` puerto, `whatsapp-cloud.notifier.ts`, `notifications.service.ts`, `notifications.controller.ts` con `GET /v1/orgs/:orgId/notifications/status`); config `WHATSAPP_*`.
+  - **Compartido:** `packages/shared-types/src/notifications.ts` (7 plantillas, 5 eventos, teléfonos E.164, saneo de parámetros).
+  - **Web:** `/admin/notificaciones`, `/cuenta/notificaciones`, campos nuevos en `/acceso`; `lib/notifications.ts`.
+  - **Simulador:** `scripts/whatsapp-sim.mjs` (puerto 3997; Playwright lo levanta).
+  - **Cifras:** shared-types 162, web 129, API 343, RLS 88, scripts 20, Go 19 paquetes con `-race`, Playwright 86 (+6 saltadas).
+  - Backlog que quedó fuera: estados de entrega y respuestas de WhatsApp; mensajes de texto libre; token por organización; aviso de «agente de nuevo en línea»; conservar lo escrito en `/acceso` tras un error.
+
 
 ## Siguiente acción
-El proyecto base está completo y el backlog v1 avanza por fases (9 a 13 hechas). **Siguiente: Fase 14 (WhatsApp)**, luego 15 validación de Saint, cada una con su rama `phase-N/<slug>`, `next-task` por tarea y `phase-gate` al cerrar, sin preguntar (decisiones de la v1 en la sección de arriba).
+El proyecto base está completo y el backlog v1 avanza por fases (9 a 14 hechas). **Siguiente: Fase 15 (validación de Saint)**, la última, con su rama `phase-N/<slug>`, `next-task` por tarea y `phase-gate` al cerrar, sin preguntar (decisiones de la v1 en la sección de arriba).
 
 **Pendientes honestos que dejó la Fase 8** (detalle en `docs/security.md` y `docs/deploy.md`): nada se desplegó en una nube real (falta comprobar el certificado SSL del pooler de Supabase); CSP completa con nonces; rate limiting compartido entre instancias; rol de base de datos dedicado para la ingesta (hoy `postgres`); cifrar `agent.yaml` con DPAPI.
 
@@ -191,4 +200,4 @@ El proyecto base está completo y el backlog v1 avanza por fases (9 a 13 hechas)
 - Validar el flujo de trabajo: `bash scripts/validate-workflow.sh`.
 
 ## Última actualización
-2026-11-29. Fase 13 cerrada (ChrystalAdapter, no validado contra uno real). Siguiente: Fase 14 (WhatsApp).
+2026-11-29. Fase 14 cerrada (avisos por WhatsApp). Siguiente: Fase 15 (validación de Saint).

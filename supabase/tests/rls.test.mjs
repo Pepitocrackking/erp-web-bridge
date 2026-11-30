@@ -1333,6 +1333,406 @@ describe("service_role (control: es lo que usa la API de ingesta)", () => {
 // Auditoría estructural (tarea 8.5): guardas para que una migración futura no deje un hueco sin que
 // ninguna prueba lo note. Miran el catálogo de Postgres, no datos.
 // ---------------------------------------------------------------------------
+describe("notificaciones por WhatsApp (Fase 14)", () => {
+  const PHONE = "+584141234567";
+  const PHONE2 = "+584149876543";
+  const enable = (c, org = ORG_A) =>
+    c.query(
+      `INSERT INTO public.notification_settings (org_id, enabled) VALUES ($1, true)
+         ON CONFLICT (org_id) DO UPDATE SET enabled = true`,
+      [org],
+    );
+  const events = async (c, org = ORG_A) => {
+    await c.query("RESET ROLE");
+    return (
+      await c.query(`SELECT type, ref, payload FROM public.notification_events WHERE org_id = $1 ORDER BY id`, [org])
+    ).rows;
+  };
+
+  it("anon no lee ni escribe nada de esto", () =>
+    withTenants(async (c) => {
+      await as(c, null);
+      for (const t of [
+        "notification_settings",
+        "notification_templates",
+        "notification_recipients",
+        "notification_events",
+        "notification_outbox",
+      ]) {
+        assertDenied(await attempt(c, `SELECT count(*) FROM public.${t}`), t);
+      }
+      assertDenied(await attempt(c, `SELECT public.retry_notification($1)`, [id(1)]), "retry");
+    }));
+
+  it("los eventos no se leen ni se escriben desde la API de usuarios, tampoco por un administrador", () =>
+    withTenants(async (c) => {
+      for (const u of [U_OWNER_A, U_ADMIN_A, U_STAFF_A, U_CUST_A1]) {
+        await as(c, u);
+        assertDenied(await attempt(c, `SELECT id FROM public.notification_events`), `leer eventos como ${u}`);
+        assertDenied(
+          await attempt(c, `INSERT INTO public.notification_events (org_id, type, ref) VALUES ($1, 'order_received', 'x')`, [ORG_A]),
+          `escribir eventos como ${u}`,
+        );
+      }
+    }));
+
+  describe("ajustes y plantillas", () => {
+    it("el personal los ve, solo el administrador los cambia, y cada organización ve lo suyo", () =>
+      withTenants(async (c) => {
+        await enable(c, ORG_A);
+        await c.query(`INSERT INTO public.notification_settings (org_id, enabled) VALUES ($1, false)`, [ORG_B]);
+        await c.query(
+          `INSERT INTO public.notification_templates (org_id, template_key, template_name, language)
+           VALUES ($1, 'order_synced_customer', 'mi_plantilla', 'es')`,
+          [ORG_A],
+        );
+        await as(c, U_STAFF_A);
+        assert.equal((await attempt(c, `SELECT org_id FROM public.notification_settings`)).rowCount, 1);
+        assert.equal((await attempt(c, `SELECT 1 FROM public.notification_templates`)).rowCount, 1);
+        assertBlocked(await attempt(c, `UPDATE public.notification_settings SET enabled = false`), "staff cambia ajustes");
+        assertBlocked(await attempt(c, `UPDATE public.notification_templates SET template_name = 'x'`), "staff cambia plantillas");
+        await as(c, U_CUST_A1);
+        assert.equal((await attempt(c, `SELECT 1 FROM public.notification_settings`)).rowCount, 0, "el comprador no los ve");
+        assert.equal((await attempt(c, `SELECT 1 FROM public.notification_templates`)).rowCount, 0);
+
+        await as(c, U_ADMIN_A);
+        const up = await attempt(c, `UPDATE public.notification_settings SET enabled = false WHERE org_id = $1`, [ORG_A]);
+        assert.equal(up.rowCount, 1);
+        await attempt(c, `UPDATE public.notification_settings SET enabled = true WHERE org_id = $1`, [ORG_A]);
+        const ins = await attempt(
+          c,
+          `INSERT INTO public.notification_templates (org_id, template_key, template_name, language)
+           VALUES ($1, 'agent_offline_staff', 'otra_plantilla', 'es_ES')`,
+          [ORG_A],
+        );
+        assert.ok(!ins.error, ins.error?.message);
+        assertBlocked(
+          await attempt(
+            c,
+            `INSERT INTO public.notification_templates (org_id, template_key, template_name, language) VALUES ($1, 'order_synced_customer', 'x', 'es')`,
+            [ORG_B],
+          ),
+          "escribir en otra organización",
+        );
+        // Otra organización no ve lo de A.
+        await as(c, U_OWNER_B);
+        assert.deepEqual(
+          (await attempt(c, `SELECT org_id FROM public.notification_settings`)).rows.map((r) => r.org_id),
+          [ORG_B],
+        );
+      }));
+
+    it("las plantillas validan clave, nombre e idioma", () =>
+      withTenants(async (c) => {
+        await as(c, U_ADMIN_A);
+        const base = (key, name, lang) =>
+          attempt(
+            c,
+            `INSERT INTO public.notification_templates (org_id, template_key, template_name, language) VALUES ($1, $2, $3, $4)`,
+            [ORG_A, key, name, lang],
+          );
+        for (const [k, n, l] of [
+          ["inventada", "ok", "es"],
+          ["order_synced_customer", "Con Mayúsculas", "es"],
+          ["order_synced_customer", "con-guion", "es"],
+          ["order_synced_customer", "ok", "español"],
+        ]) {
+          assert.equal((await base(k, n, l)).error?.code, "23514", `${k}/${n}/${l}`);
+        }
+      }));
+  });
+
+  describe("destinatarios y consentimiento", () => {
+    const staffInsert = (c, phone = PHONE, extra = "") =>
+      attempt(
+        c,
+        `INSERT INTO public.notification_recipients (org_id, kind, label, phone, consent_source) VALUES ($1, 'staff', 'Gerente', $2, 'admin') ${extra}`,
+        [ORG_A, phone],
+      );
+    const buyerInsert = (c, user = U_CUST_A1, customer = C_A1, phone = PHONE) =>
+      attempt(
+        c,
+        `INSERT INTO public.notification_recipients (org_id, kind, user_id, customer_id, phone, consent_source)
+         VALUES ($1, 'customer', $2, $3, $4, 'customer_web')`,
+        [ORG_A, user, customer, phone],
+      );
+
+    it("el administrador registra al personal; el personal raso, el comprador y otras organizaciones no", () =>
+      withTenants(async (c) => {
+        await as(c, U_ADMIN_A);
+        const ok = await staffInsert(c);
+        assert.ok(!ok.error, ok.error?.message);
+        await as(c, U_STAFF_A);
+        assertBlocked(await staffInsert(c, PHONE2), "staff raso");
+        assert.equal((await attempt(c, `SELECT 1 FROM public.notification_recipients`)).rowCount, 0, "el personal raso tampoco los ve");
+        await as(c, U_CUST_A1);
+        assertBlocked(await staffInsert(c, PHONE2), "comprador registrando personal");
+        await as(c, U_OWNER_B);
+        assertBlocked(await staffInsert(c, PHONE2), "otra organización");
+        assert.equal((await attempt(c, `SELECT 1 FROM public.notification_recipients`)).rowCount, 0, "B no ve los de A");
+      }));
+
+    it("el teléfono debe ser E.164 y no se repite", () =>
+      withTenants(async (c) => {
+        await as(c, U_ADMIN_A);
+        for (const bad of ["04141234567", "+0584141234567", "+58414", "584141234567", "+58 414 1234567", "+58;drop"]) {
+          assert.equal((await staffInsert(c, bad)).error?.code, "23514", bad);
+        }
+        assert.ok(!(await staffInsert(c, PHONE)).error);
+        assert.equal((await staffInsert(c, PHONE)).error?.code, "23505", "mismo teléfono dos veces");
+      }));
+
+    it("el administrador no puede dar de alta a un comprador ni falsear el origen del consentimiento", () =>
+      withTenants(async (c) => {
+        await as(c, U_ADMIN_A);
+        assertBlocked(await buyerInsert(c), "alta de comprador por el admin");
+        assertBlocked(
+          await attempt(
+            c,
+            `INSERT INTO public.notification_recipients (org_id, kind, phone, consent_source) VALUES ($1, 'staff', $2, 'customer_web')`,
+            [ORG_A, PHONE],
+          ),
+          "personal con origen customer_web",
+        );
+      }));
+
+    it("el comprador gestiona solo su fila: la crea, la ve, la cambia y retira su consentimiento", () =>
+      withTenants(async (c) => {
+        await as(c, U_CUST_A1);
+        const created = await buyerInsert(c);
+        assert.ok(!created.error, created.error?.message);
+        assert.deepEqual(
+          (await attempt(c, `SELECT kind, phone, consent_source FROM public.notification_recipients`)).rows,
+          [{ kind: "customer", phone: PHONE, consent_source: "customer_web" }],
+        );
+        // Cambia de teléfono y luego retira el consentimiento: queda constancia (no se borra).
+        const upd = await attempt(c, `UPDATE public.notification_recipients SET phone = $1`, [PHONE2]);
+        assert.equal(upd.rowCount, 1);
+        const rev = await attempt(c, `UPDATE public.notification_recipients SET revoked_at = now()`);
+        assert.equal(rev.rowCount, 1);
+        // No puede pasarse a otro cliente ni a otro usuario.
+        assertBlocked(await attempt(c, `UPDATE public.notification_recipients SET customer_id = $1`, [C_A2]), "cambiar de cliente");
+        assertBlocked(await attempt(c, `UPDATE public.notification_recipients SET user_id = $1`, [U_STAFF_A]), "cambiar de usuario");
+        assertBlocked(await attempt(c, `UPDATE public.notification_recipients SET kind = 'staff', customer_id = NULL, user_id = NULL`), "volverse personal");
+      }));
+
+    it("el comprador no puede registrar a otro cliente, a otro usuario ni a otra organización, ni fingir un rol", () =>
+      withTenants(async (c) => {
+        await as(c, U_CUST_A1);
+        assertBlocked(await buyerInsert(c, U_CUST_A1, C_A2), "a nombre de otro cliente");
+        assertBlocked(await buyerInsert(c, U_STAFF_A, C_A1), "a nombre de otro usuario");
+        assertBlocked(
+          await attempt(
+            c,
+            `INSERT INTO public.notification_recipients (org_id, kind, user_id, customer_id, phone, consent_source)
+             VALUES ($1, 'customer', $2, $3, $4, 'customer_web')`,
+            [ORG_B, U_CUST_A1, C_B1, PHONE],
+          ),
+          "en otra organización",
+        );
+        assertBlocked(
+          await attempt(
+            c,
+            `INSERT INTO public.notification_recipients (org_id, kind, user_id, customer_id, phone, consent_source)
+             VALUES ($1, 'customer', $2, $3, $4, 'admin')`,
+            [ORG_A, U_CUST_A1, C_A1, PHONE],
+          ),
+          "con origen admin",
+        );
+        // Un solo teléfono por comprador.
+        assert.ok(!(await buyerInsert(c)).error);
+        assert.equal((await buyerInsert(c, U_CUST_A1, C_A1, PHONE2)).error?.code, "23505", "segundo teléfono del mismo comprador");
+      }));
+
+    it("el administrador ve los compradores de su organización y puede borrarlos, pero no editarlos; otros compradores no los ven", () =>
+      withTenants(async (c) => {
+        await as(c, U_CUST_A1);
+        assert.ok(!(await buyerInsert(c)).error);
+        await as(c, U_ADMIN_A);
+        assert.equal((await attempt(c, `SELECT 1 FROM public.notification_recipients WHERE kind = 'customer'`)).rowCount, 1);
+        assertBlocked(await attempt(c, `UPDATE public.notification_recipients SET phone = $1 WHERE kind = 'customer'`, [PHONE2]), "el admin edita a un comprador");
+        await as(c, U_OWNER_B);
+        assert.equal((await attempt(c, `SELECT 1 FROM public.notification_recipients`)).rowCount, 0);
+        assertBlocked(await attempt(c, `DELETE FROM public.notification_recipients`), "otra organización borra");
+        await as(c, U_ADMIN_A);
+        assert.equal((await attempt(c, `DELETE FROM public.notification_recipients WHERE kind = 'customer'`)).rowCount, 1);
+      }));
+
+    it("el comprador sin organización o de otra no puede registrar nada", () =>
+      withTenants(async (c) => {
+        await as(c, U_NOBODY);
+        assertBlocked(await buyerInsert(c, U_NOBODY, C_A1), "usuario sin membresía");
+        await as(c, U_CUST_B);
+        assertBlocked(await buyerInsert(c, U_CUST_B, C_B1), "comprador de otra organización registrando en A");
+      }));
+  });
+
+  describe("cola de envíos", () => {
+    async function seedOutbox(c, status = "failed", org = ORG_A) {
+      await c.query("RESET ROLE");
+      const ev = await c.query(
+        `INSERT INTO public.notification_events (org_id, type, ref) VALUES ($1, 'order_received', $2) RETURNING id`,
+        [org, `t-${Math.random()}`],
+      );
+      const r = await c.query(
+        `INSERT INTO public.notification_outbox (org_id, event_id, template_key, recipient_kind, phone, template_name, language, params, status, attempts, expires_at, last_error)
+         VALUES ($1, $2, 'order_received_staff', 'staff', $3, 'plantilla', 'es', '["a","b","c"]', $4, 5, now() - interval '1 minute', 'falló') RETURNING id`,
+        [org, ev.rows[0].id, PHONE, status],
+      );
+      return r.rows[0].id;
+    }
+
+    it("solo el administrador de la organización lee la cola, y nadie la escribe", () =>
+      withTenants(async (c) => {
+        const mine = await seedOutbox(c);
+        await seedOutbox(c, "sent", ORG_B);
+        for (const [u, n] of [[U_OWNER_A, 1], [U_ADMIN_A, 1], [U_STAFF_A, 0], [U_CUST_A1, 0], [U_NOBODY, 0], [U_OWNER_B, 1]]) {
+          await as(c, u);
+          assert.equal((await attempt(c, `SELECT 1 FROM public.notification_outbox`)).rowCount, n, `lectura de ${u}`);
+        }
+        for (const u of [U_OWNER_A, U_ADMIN_A, U_STAFF_A, U_CUST_A1]) {
+          await as(c, u);
+          assertDenied(await attempt(c, `UPDATE public.notification_outbox SET status = 'sent'`), `update como ${u}`);
+          assertDenied(await attempt(c, `DELETE FROM public.notification_outbox`), `delete como ${u}`);
+          assertDenied(
+            await attempt(
+              c,
+              `INSERT INTO public.notification_outbox (org_id, event_id, template_key, recipient_kind, phone, template_name, language, params, expires_at)
+               VALUES ($1, 1, 'x', 'staff', $2, 'p', 'es', '[]', now())`,
+              [ORG_A, PHONE],
+            ),
+            `insert como ${u}`,
+          );
+        }
+        assert.ok(mine);
+      }));
+
+    it("retry_notification: el administrador reencola un fallido; el resto y otras organizaciones, no", () =>
+      withTenants(async (c) => {
+        const failed = await seedOutbox(c, "failed");
+        const sent = await seedOutbox(c, "sent");
+        const other = await seedOutbox(c, "failed", ORG_B);
+        for (const u of [U_STAFF_A, U_CUST_A1, U_OWNER_B]) {
+          await as(c, u);
+          assert.equal((await attempt(c, `SELECT public.retry_notification($1)`, [failed])).error?.message, "not_found", `como ${u}`);
+        }
+        await as(c, U_ADMIN_A);
+        assert.equal((await attempt(c, `SELECT public.retry_notification($1)`, [sent])).error?.message, "not_retryable");
+        assert.equal((await attempt(c, `SELECT public.retry_notification($1)`, [other])).error?.message, "not_found");
+        const ok = await attempt(c, `SELECT * FROM public.retry_notification($1)`, [failed]);
+        assert.ok(!ok.error, ok.error?.message);
+        assert.equal(ok.rows[0].status, "pending");
+        assert.equal(ok.rows[0].attempts, 0);
+        assert.equal(ok.rows[0].last_error, null);
+        assert.ok(new Date(ok.rows[0].expires_at) > new Date(), "se extiende la caducidad para que tenga tiempo de salir");
+      }));
+
+    it("una sola vez: el mismo evento, plantilla y teléfono no se encola dos veces", () =>
+      withTenants(async (c) => {
+        await c.query("RESET ROLE");
+        const ev = (await c.query(`INSERT INTO public.notification_events (org_id, type, ref) VALUES ($1, 'order_synced', 'dup') RETURNING id`, [ORG_A])).rows[0].id;
+        const q = `INSERT INTO public.notification_outbox (org_id, event_id, template_key, recipient_kind, phone, template_name, language, params, expires_at)
+                   VALUES ($1, $2, 'order_synced_customer', 'customer', $3, 'p', 'es', '[]', now() + interval '1 day')`;
+        assert.ok(!(await attempt(c, q, [ORG_A, ev, PHONE])).error);
+        assert.equal((await attempt(c, q, [ORG_A, ev, PHONE])).error?.code, "23505");
+        assert.ok(!(await attempt(c, q, [ORG_A, ev, PHONE2])).error, "otro teléfono sí");
+        assert.equal(
+          (await attempt(c, `INSERT INTO public.notification_events (org_id, type, ref) VALUES ($1, 'order_synced', 'dup')`, [ORG_A])).error?.code,
+          "23505",
+          "el mismo hecho no genera dos eventos",
+        );
+      }));
+  });
+
+  describe("triggers de eventos", () => {
+    it("con los avisos apagados (o sin ajustes) no se anota ningún evento", () =>
+      withTenants(async (c) => {
+        await c.query(`UPDATE public.web_orders SET status = 'synced_to_erp' WHERE id = $1`, [O_A1]);
+        await c.query(`INSERT INTO public.web_orders (org_id, customer_id, status, total_usd, exchange_rate_used, items) VALUES ($1, $2, 'pending_sync', 5, 40, $3)`, [ORG_A, C_A1, ITEMS]);
+        await c.query(`INSERT INTO public.notification_settings (org_id, enabled) VALUES ($1, false)`, [ORG_A]);
+        await c.query(`UPDATE public.web_orders SET status = 'error', error_detail = 'x' WHERE id = $1`, [O_A2]);
+        assert.deepEqual(await events(c), []);
+      }));
+
+    it("un pedido nuevo, su envío al ERP y su rechazo generan cada uno su evento, con los datos del pedido", () =>
+      withTenants(async (c) => {
+        await enable(c);
+        const ins = await c.query(
+          `INSERT INTO public.web_orders (org_id, customer_id, total_usd, exchange_rate_used, items) VALUES ($1, $2, 12.3, 40, $3) RETURNING id`,
+          [ORG_A, C_A1, ITEMS],
+        );
+        const oid = ins.rows[0].id;
+        await c.query(`UPDATE public.web_orders SET status = 'synced_to_erp', erp_order_reference = 'PW0000009' WHERE id = $1`, [oid]);
+        // Un UPDATE que no cambia el estado no genera nada.
+        await c.query(`UPDATE public.web_orders SET notes = 'hola' WHERE id = $1`, [oid]);
+        await c.query(`UPDATE public.web_orders SET status = 'error', error_detail = 'SKU inexistente' WHERE id = $1`, [O_A2]);
+        const ev = await events(c);
+        assert.deepEqual(ev.map((e) => e.type), ["order_received", "order_synced", "order_rejected"]);
+        assert.equal(ev[0].ref, oid);
+        assert.equal(Number(ev[0].payload.total_usd), 12.3);
+        assert.equal(ev[0].payload.customer_id, C_A1);
+        assert.equal(ev[1].payload.erp_order_reference, "PW0000009");
+        assert.equal(ev[2].payload.reason, "SKU inexistente");
+        assert.equal(ev[2].payload.order_id, O_A2);
+        assert.deepEqual(await events(c, ORG_B), [], "nada para otra organización");
+      }));
+
+    it("un pedido que falla, se reintenta y vuelve a fallar avisa las dos veces; uno enviado, una sola", () =>
+      withTenants(async (c) => {
+        await enable(c);
+        await c.query(`UPDATE public.web_orders SET status = 'error', error_detail = 'a' WHERE id = $1`, [O_A1]);
+        await c.query(`UPDATE public.web_orders SET status = 'pending_sync', error_detail = NULL WHERE id = $1`, [O_A1]);
+        await c.query(`UPDATE public.web_orders SET status = 'error', error_detail = 'b' WHERE id = $1`, [O_A1]);
+        await c.query(`UPDATE public.web_orders SET status = 'pending_sync', error_detail = NULL WHERE id = $1`, [O_A1]);
+        await c.query(`UPDATE public.web_orders SET status = 'synced_to_erp' WHERE id = $1`, [O_A1]);
+        await c.query(`UPDATE public.web_orders SET status = 'synced_to_erp' WHERE id = $1`, [O_A1]);
+        assert.deepEqual((await events(c)).map((e) => e.type), ["order_rejected", "order_rejected", "order_synced"]);
+      }));
+
+    it("aprobar un acceso con teléfono y consentimiento registra al comprador y anota el evento", () =>
+      withTenants(async (c) => {
+        await enable(c);
+        await as(c, U_NOBODY);
+        const req = await attempt(c, `SELECT * FROM public.request_customer_access('org-a', 'J-1', 'Mi Bodega', $1, true)`, [PHONE]);
+        assert.ok(!req.error, req.error?.message);
+        assert.equal(req.rows[0].whatsapp_phone, PHONE);
+        assert.ok(req.rows[0].whatsapp_consent_at);
+        await as(c, U_ADMIN_A);
+        const ok = await attempt(c, `SELECT * FROM public.approve_access_request($1, NULL)`, [req.rows[0].id]);
+        assert.ok(!ok.error, ok.error?.message);
+        await c.query("RESET ROLE");
+        const rec = await c.query(`SELECT kind, user_id, customer_id, phone, consent_source, revoked_at FROM public.notification_recipients WHERE org_id = $1`, [ORG_A]);
+        assert.deepEqual(rec.rows, [{ kind: "customer", user_id: U_NOBODY, customer_id: C_A1, phone: PHONE, consent_source: "access_request", revoked_at: null }]);
+        const ev = await events(c);
+        assert.deepEqual(ev.map((e) => e.type), ["access_approved"]);
+        assert.equal(ev[0].payload.user_id, U_NOBODY);
+        assert.equal(ev[0].payload.customer_id, C_A1);
+      }));
+
+    it("sin teléfono no hay destinatario; y el consentimiento se registra aunque los avisos estén apagados", () =>
+      withTenants(async (c) => {
+        await as(c, U_NOBODY);
+        const req = await attempt(c, `SELECT * FROM public.request_customer_access('org-a', 'J-1', NULL)`);
+        assert.ok(!req.error, req.error?.message);
+        assert.equal(req.rows[0].whatsapp_phone, null);
+        await as(c, U_ADMIN_A);
+        assert.ok(!(await attempt(c, `SELECT * FROM public.approve_access_request($1, NULL)`, [req.rows[0].id])).error);
+        await c.query("RESET ROLE");
+        assert.equal((await c.query(`SELECT 1 FROM public.notification_recipients`)).rowCount, 0);
+        assert.deepEqual(await events(c), [], "avisos apagados: ningún evento");
+      }));
+
+    it("pedir acceso con un teléfono sin consentimiento o inválido se rechaza", () =>
+      withTenants(async (c) => {
+        await as(c, U_NOBODY);
+        const call = (phone, consent) => attempt(c, `SELECT * FROM public.request_customer_access('org-a', 'J-1', NULL, $1, $2)`, [phone, consent]);
+        assert.equal((await call(PHONE, false)).error?.message, "consent_required");
+        assert.equal((await call("04141234567", true)).error?.message, "invalid_phone");
+        assert.equal((await call("  ", false)).error, undefined, "un teléfono vacío equivale a no dar teléfono");
+      }));
+  });
+});
+
 describe("auditoría estructural de seguridad", () => {
   const SCHEMAS = ["public", "private"];
 
@@ -1382,7 +1782,7 @@ describe("auditoría estructural de seguridad", () => {
     const { rows } = await pool.query(
       `SELECT column_name AS c, privilege_type AS p FROM information_schema.column_privileges
         WHERE grantee = 'authenticated' AND table_schema = 'public' AND table_name = 'organizations'
-          AND column_name IN ('api_key_hash', 'agent_offline_notified_at')`,
+          AND column_name IN ('api_key_hash', 'agent_offline_notified_at', 'agent_offline_wa_notified_at')`,
     );
     assert.deepEqual(rows, [], "la clave del agente (hash) y el estado interno del aviso no se exponen");
 
