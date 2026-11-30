@@ -2,6 +2,26 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type AccessStatus = "pending" | "approved" | "rejected";
 
+/** Campos del formulario de `/acceso`, tal como se escribieron (sin recortar ni validar). */
+export interface AccessFields {
+  empresa: string;
+  taxId: string;
+  businessName: string;
+  whatsappPhone: string;
+  whatsappConsent: boolean;
+}
+
+export function readAccessFields(formData: FormData): AccessFields {
+  const text = (name: string) => String(formData.get(name) ?? "");
+  return {
+    empresa: text("empresa"),
+    taxId: text("taxId"),
+    businessName: text("businessName"),
+    whatsappPhone: text("whatsappPhone"),
+    whatsappConsent: formData.get("whatsappConsent") === "on",
+  };
+}
+
 export interface AccessRequest {
   id: string;
   orgId: string;

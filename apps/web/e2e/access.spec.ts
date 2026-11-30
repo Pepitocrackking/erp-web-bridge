@@ -137,6 +137,21 @@ test.describe("registro y aprobación de compradores", () => {
     );
   });
 
+  test("tras un error del servidor el formulario conserva lo escrito", async ({ page }) => {
+    await register(page, uniqueEmail("conserva"));
+    await page.getByLabel(/^Tu teléfono/).fill("+58 414 1234567");
+    await page.getByLabel(/Acepto que me escriban/).check();
+    await askAccess(page, "empresa-fantasma", "J-30000001-1", "Mi Tienda C.A.");
+    await expect(page.locator("form").getByRole("alert")).toHaveText(
+      "No existe una empresa con ese código.",
+    );
+    await expect(page.getByLabel("Código de la empresa")).toHaveValue("empresa-fantasma");
+    await expect(page.getByLabel(/^RIF o cédula/)).toHaveValue("J-30000001-1");
+    await expect(page.getByLabel(/^Razón social/)).toHaveValue("Mi Tienda C.A.");
+    await expect(page.getByLabel(/^Tu teléfono/)).toHaveValue("+58 414 1234567");
+    await expect(page.getByLabel(/Acepto que me escriban/)).toBeChecked();
+  });
+
   test("el admin de otra empresa no ve las solicitudes ajenas", async ({ page }) => {
     const email = uniqueEmail("ajena");
     await register(page, email);
