@@ -159,7 +159,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
               ← Anterior
             </Link>
           ) : (
-            <span className="text-slate-400">← Anterior</span>
+            <span className="text-slate-500">← Anterior</span>
           )}
           <span>
             Página {catalog.page} de {catalog.pageCount}
@@ -169,7 +169,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
               Siguiente →
             </Link>
           ) : (
-            <span className="text-slate-400">Siguiente →</span>
+            <span className="text-slate-500">Siguiente →</span>
           )}
         </nav>
       )}

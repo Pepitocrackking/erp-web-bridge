@@ -15,7 +15,7 @@ export function ProductCard({ item, buyerId }: { item: CatalogItem; buyerId?: st
       aria-label={item.name}
       className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white"
     >
-      <div className="flex aspect-[4/3] items-center justify-center bg-slate-100 text-slate-400">
+      <div className="flex aspect-[4/3] items-center justify-center bg-slate-100 text-slate-600">
         {item.imageUrl ? (
           // Las imágenes son URLs externas que gestiona el panel: <img> evita configurar dominios.
           <img
@@ -35,7 +35,7 @@ export function ProductCard({ item, buyerId }: { item: CatalogItem; buyerId?: st
           {item.sku}
           {item.category ? ` · ${item.category}` : ""}
         </p>
-        <h3 className="font-medium leading-snug">{item.name}</h3>
+        <h2 className="font-medium leading-snug">{item.name}</h2>
         {item.description && <p className="text-sm text-slate-600">{item.description}</p>}
         <div className="mt-auto flex items-end justify-between gap-2 pt-2">
           <div>
