@@ -298,8 +298,8 @@ Contexto: la web (Next.js) es nativa de Vercel. La API (NestJS) también puede c
 
 ### Gate 16
 - [ ] Desde un teléfono en otra red: login, catálogo y un pedido contra la web de Vercel y Supabase en la nube.
-- [ ] Los avisos de agente sin conexión y la tasa automática funcionan sin proceso permanente (solo `pg_cron`); no hay doble envío aunque el cron se solape.
-- [ ] Rate limiting compartido comprobado con dos instancias; sin secretos en el repositorio (gitleaks) ni en el bundle de la web.
+- [x] Los avisos de agente sin conexión y la tasa automática funcionan sin proceso permanente (solo `pg_cron`); no hay doble envío aunque el cron se solape.
+- [x] Rate limiting compartido comprobado con dos instancias; sin secretos en el repositorio (gitleaks) ni en el bundle de la web.
 
 ## Fase 17: Pulido de la web y prueba de usuario
 Rama: `phase-17/web-polish`
