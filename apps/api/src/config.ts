@@ -70,7 +70,14 @@ export interface DatabasePoolConfig {
   caFile: string | null;
 }
 
+/** Endpoints internos que dispara el planificador (`pg_cron` + `pg_net`) en lugar de temporizadores. */
+export interface InternalConfig {
+  /** INTERNAL_TICK_SECRET: cabecera `x-internal-secret`. Menos de 32 caracteres o vacío = endpoints apagados (404). */
+  tickSecret: string | null;
+}
+
 export interface AppConfig {
+  internal: InternalConfig;
   databaseUrl: string;
   database: DatabasePoolConfig;
   /** Secreto HS256 con el que Supabase Auth firma los JWT (SUPABASE_JWT_SECRET). */
@@ -100,6 +107,13 @@ function positiveInt(raw: string | undefined, fallback: number): number {
   if (raw === undefined || !/^[0-9]+$/.test(raw.trim())) return fallback;
   const n = Number(raw);
   return Number.isSafeInteger(n) && n > 0 ? n : fallback;
+}
+
+/** Un secreto corto se rechaza (queda apagado) en vez de aceptarse: es adivinable. */
+export const MIN_TICK_SECRET_LENGTH = 32;
+function parseTickSecret(raw: string | undefined): string | null {
+  const value = raw?.trim();
+  return value && value.length >= MIN_TICK_SECRET_LENGTH ? value : null;
 }
 
 function parseTrustProxy(raw: string | undefined): boolean | number {
@@ -151,6 +165,7 @@ function parseSourceUrl(
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     databaseUrl: env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+    internal: { tickSecret: parseTickSecret(env.INTERNAL_TICK_SECRET) },
     database: {
       max: positiveInt(env.DATABASE_POOL_MAX, 10),
       caFile: env.DATABASE_CA_FILE?.trim() || null,

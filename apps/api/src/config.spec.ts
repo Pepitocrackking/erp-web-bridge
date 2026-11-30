@@ -31,6 +31,15 @@ describe("loadConfig", () => {
     },
   );
 
+  it("INTERNAL_TICK_SECRET: solo se acepta de 32 caracteres o más; si no, los endpoints internos quedan apagados", () => {
+    expect(loadConfig({}).internal.tickSecret).toBeNull();
+    expect(loadConfig({ INTERNAL_TICK_SECRET: "" }).internal.tickSecret).toBeNull();
+    expect(loadConfig({ INTERNAL_TICK_SECRET: "a".repeat(31) }).internal.tickSecret).toBeNull();
+    expect(
+      loadConfig({ INTERNAL_TICK_SECRET: "  " + "a".repeat(32) + " " }).internal.tickSecret,
+    ).toBe("a".repeat(32));
+  });
+
   it("TRUST_PROXY: número de saltos, true o apagado", () => {
     expect(loadConfig({ TRUST_PROXY: "1" }).trustProxy).toBe(1);
     expect(loadConfig({ TRUST_PROXY: "true" }).trustProxy).toBe(true);
