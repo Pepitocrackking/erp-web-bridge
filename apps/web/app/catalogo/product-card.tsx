@@ -71,6 +71,8 @@ export function ProductCard({ item, buyerId }: { item: CatalogItem; buyerId?: st
             userId={buyerId}
             sku={item.sku}
             name={item.name}
+            pricing={item.pricing}
+            rateBs={item.rateBs}
             disabled={item.stock.level === "out"}
           />
         )}

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { ProductCard } from "../app/catalogo/product-card";
 import type { CatalogItem } from "../lib/catalog";
 
@@ -12,6 +12,8 @@ const item: CatalogItem = {
   priceUsd: 1234.5,
   priceBs: 45062.25,
   tiers: [],
+  pricing: { basePriceUsd: 1234.5, listPriceUsd: null, tiers: [] },
+  rateBs: 36.5,
   stock: { text: "Quedan 4", level: "low" },
 };
 
@@ -62,5 +64,76 @@ describe("ProductCard: precios por volumen", () => {
   it("sin tramos no muestra la lista", () => {
     render(<ProductCard item={item} />);
     expect(screen.queryByTestId("tier-list")).toBeNull();
+  });
+});
+
+describe("ProductCard: cotización en vivo por cantidad", () => {
+  const tiered: CatalogItem = {
+    ...item,
+    priceUsd: 4.23,
+    priceBs: 154.4,
+    pricing: {
+      basePriceUsd: 5,
+      listPriceUsd: 4.23,
+      tiers: [
+        { minQuantity: 10, priceUsd: 4.02 },
+        { minQuantity: 50, priceUsd: 3.81 },
+      ],
+    },
+    stock: { text: "Disponible", level: "ok" },
+  };
+  const qty = () => screen.getByRole("spinbutton", { name: `Cantidad de ${item.name}` });
+  const add = () => screen.getByRole("button", { name: `Agregar ${item.name} al carrito` });
+
+  beforeEach(() => window.localStorage.clear());
+
+  it("con cantidad 1 muestra el unitario de la lista y el total de una unidad", () => {
+    render(<ProductCard item={tiered} buyerId="u1" />);
+    expect(screen.getByTestId("live-unit")).toHaveTextContent("$ 4,23");
+    expect(screen.getByTestId("live-total-usd")).toHaveTextContent("$ 4,23");
+    expect(screen.getByTestId("live-total-bs")).toHaveTextContent("Bs. 154,40");
+    expect(screen.getByTestId("live-next")).toHaveTextContent("Compra 9 más y paga $ 4,02 c/u");
+    expect(screen.queryByTestId("live-applied")).toBeNull();
+  });
+
+  it("al cambiar la cantidad recalcula en la misma tarjeta y marca el tramo", () => {
+    render(<ProductCard item={tiered} buyerId="u1" />);
+    fireEvent.change(qty(), { target: { value: "10" } });
+    expect(screen.getByTestId("live-unit")).toHaveTextContent("$ 4,02");
+    expect(screen.getByTestId("live-total-usd")).toHaveTextContent("$ 40,20");
+    expect(screen.getByTestId("live-total-bs")).toHaveTextContent("Bs. 1.467,30");
+    expect(screen.getByTestId("live-applied")).toHaveTextContent(
+      "Con 10 unidades pagas $ 4,02 c/u: ahorras $ 2,10",
+    );
+    // El precio grande de la tarjeta sigue siendo el de una unidad.
+    expect(screen.getByTestId("price-usd")).toHaveTextContent("$ 4,23");
+
+    fireEvent.change(qty(), { target: { value: "9" } });
+    expect(screen.getByTestId("live-total-usd")).toHaveTextContent("$ 38,07");
+    expect(screen.queryByTestId("live-applied")).toBeNull();
+  });
+
+  it.each(["", "0", "-2", "2,5", "abc"])(
+    "cantidad %j: sin total, botón deshabilitado y sin errores",
+    (value) => {
+      render(<ProductCard item={tiered} buyerId="u1" />);
+      fireEvent.change(qty(), { target: { value } });
+      expect(screen.queryByTestId("live-total-usd")).toBeNull();
+      expect(add()).toBeDisabled();
+      expect(screen.queryByRole("alert")).toBeNull();
+    },
+  );
+
+  it("sin existencias no cotiza ni deja agregar", () => {
+    render(
+      <ProductCard item={{ ...tiered, stock: { text: "Agotado", level: "out" } }} buyerId="u1" />,
+    );
+    expect(screen.queryByTestId("live-total-usd")).toBeNull();
+    expect(add()).toBeDisabled();
+  });
+
+  it("el personal (sin comprador) no ve cotización ni botón de agregar", () => {
+    render(<ProductCard item={tiered} />);
+    expect(screen.queryByTestId("live-quote")).toBeNull();
   });
 });

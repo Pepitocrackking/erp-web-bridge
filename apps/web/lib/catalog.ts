@@ -1,4 +1,9 @@
-import { resolveUnitPrice, usdToBs, type ResolvedPrice } from "@erp-web-bridge/shared-types";
+import {
+  resolveUnitPrice,
+  usdToBs,
+  type ProductPricing,
+  type ResolvedPrice,
+} from "@erp-web-bridge/shared-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const CATALOG_PAGE_SIZE = 24;
@@ -58,21 +63,23 @@ export function searchFilter(q: string): string | null {
  * le deja leer los de su lista); el personal ve el precio base, sin tramos.
  */
 export function resolveRowPrice(role: OrgRole, row: ProductRow, quantity = 1): ResolvedPrice {
+  return resolveUnitPrice(rowPricing(role, row), quantity);
+}
+
+/** Datos de precio de un producto para un rol: lo que `resolveUnitPrice` necesita (serializable). */
+export function rowPricing(role: OrgRole, row: ProductRow): ProductPricing {
   const isCustomer = role === "customer";
   const listPrices = row.product_prices ?? [];
-  return resolveUnitPrice(
-    {
-      basePriceUsd: Number(row.price_usd),
-      listPriceUsd: isCustomer && listPrices.length > 0 ? Number(listPrices[0]!.price_usd) : null,
-      tiers: isCustomer
-        ? (row.product_price_tiers ?? []).map((t) => ({
-            minQuantity: Number(t.min_quantity),
-            priceUsd: Number(t.price_usd),
-          }))
-        : [],
-    },
-    quantity,
-  );
+  return {
+    basePriceUsd: Number(row.price_usd),
+    listPriceUsd: isCustomer && listPrices.length > 0 ? Number(listPrices[0]!.price_usd) : null,
+    tiers: isCustomer
+      ? (row.product_price_tiers ?? []).map((t) => ({
+          minQuantity: Number(t.min_quantity),
+          priceUsd: Number(t.price_usd),
+        }))
+      : [],
+  };
 }
 
 /** El comprador paga el precio de su lista (si la tiene); el personal ve el precio base. */
@@ -123,6 +130,10 @@ export interface CatalogItem {
   priceBs: number;
   /** Tramos por volumen (de menor a mayor umbral), para mostrar «desde N unidades». */
   tiers: { minQuantity: number; priceUsd: number; priceBs: number }[];
+  /** Datos para recotizar en el navegador al cambiar la cantidad (misma regla que la API). */
+  pricing: ProductPricing;
+  /** Tasa Bs/USD con la que se calcularon los Bs de esta tarjeta. */
+  rateBs: number;
   stock: StockLabel;
 }
 
@@ -145,6 +156,8 @@ export function toCatalogItem(row: ProductRow, role: OrgRole, rateBs: number): C
     priceUsd,
     priceBs: usdToBs(priceUsd, rateBs),
     tiers,
+    pricing: rowPricing(role, row),
+    rateBs,
     stock: stockLabel(Number(row.stock)),
   };
 }
