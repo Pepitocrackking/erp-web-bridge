@@ -1,4 +1,9 @@
 export interface RateLimitConfig {
+  /**
+   * RATE_LIMIT_STORE: dónde se cuentan las peticiones. `memory` (por defecto): en el proceso, suficiente con una sola
+   * instancia (Docker, local). `postgres`: en la base, compartido entre instancias (obligatorio en Vercel).
+   */
+  store: "memory" | "postgres";
   /** Ventana de conteo en segundos. */
   windowSeconds: number;
   /** Peticiones por ventana, por IP y por ruta, en el resto de endpoints. */
@@ -174,6 +179,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     jwksUrl: env.SUPABASE_JWKS_URL ?? "http://127.0.0.1:54321/auth/v1/.well-known/jwks.json",
     jwtIssuer: env.SUPABASE_JWT_ISSUER?.trim() || null,
     rateLimit: {
+      store: env.RATE_LIMIT_STORE?.trim().toLowerCase() === "postgres" ? "postgres" : "memory",
       windowSeconds: positiveInt(env.RATE_LIMIT_WINDOW_SECONDS, 60),
       default: positiveInt(env.RATE_LIMIT_DEFAULT, 120),
       sync: positiveInt(env.RATE_LIMIT_SYNC, 60),

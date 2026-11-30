@@ -1855,3 +1855,24 @@ describe("planificador de la API (pg_cron + pg_net, Fase 16)", () => {
     }
   });
 });
+
+describe("rate limiting compartido (Fase 16)", () => {
+  it("la tabla de contadores no es accesible para ningún rol de la API REST", async () => {
+    const { rows } = await pool.query(
+      `SELECT r AS role, privilege_type AS p
+         FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) r
+         CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) privilege_type
+        WHERE has_table_privilege(r, 'private.rate_limit_hits', privilege_type)`,
+    );
+    assert.deepEqual(rows, []);
+  });
+
+  it("pg_cron limpia las filas vencidas", async () => {
+    const { rows } = await pool.query(
+      "SELECT schedule, active, command FROM cron.job WHERE jobname = 'erp-rate-limit-cleanup'",
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].active, true);
+    assert.match(rows[0].command, /DELETE FROM private\.rate_limit_hits/);
+  });
+});
