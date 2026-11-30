@@ -69,7 +69,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   // foco no se escapa, Esc cierra y al cerrar el foco vuelve a donde estaba.
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (pending && dialog && !dialog.open) dialog.showModal();
+    if (pending && dialog && !dialog.open) {
+      dialog.showModal();
+      // El botón preferido (`data-autofocus`) recibe el foco; `autoFocus` de React no basta aquí.
+      dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    }
   }, [pending]);
 
   function settle(accepted: boolean) {
@@ -118,12 +122,16 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               </div>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" autoFocus={danger} onClick={() => settle(false)}>
+              <Button
+                variant="secondary"
+                data-autofocus={danger || undefined}
+                onClick={() => settle(false)}
+              >
                 {options.cancelLabel ?? "Cancelar"}
               </Button>
               <Button
                 variant={danger ? "danger" : "primary"}
-                autoFocus={!danger}
+                data-autofocus={!danger || undefined}
                 onClick={() => settle(true)}
               >
                 {options.confirmLabel ?? "Aceptar"}

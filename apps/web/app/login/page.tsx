@@ -12,13 +12,20 @@ export default async function LoginPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const demo = isDemoMode();
-  const demoFailed = (await searchParams).demo === "error";
+  const params = await searchParams;
+  const demoFailed = params.demo === "error";
+  const idleLogout = params.motivo === "inactividad";
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 p-6">
       <div>
         <h1 className="text-2xl font-bold">Entrar</h1>
         <p className="text-sm text-slate-600">Accede al catálogo de tu proveedor.</p>
       </div>
+      {idleLogout && (
+        <Alert tone="info" data-testid="idle-notice">
+          Tu sesión se cerró por inactividad. Vuelve a entrar para continuar.
+        </Alert>
+      )}
       <LoginForm />
       <p className="text-sm">
         ¿Eres cliente y aún no tienes cuenta?{" "}

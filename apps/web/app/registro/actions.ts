@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { touchActivityCookie } from "../../lib/idle-cookie";
 import { createClient } from "../../lib/supabase/server";
 import type { FormState } from "../../lib/form-state";
 
@@ -28,5 +29,6 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
       info: "Te enviamos un correo para confirmar tu cuenta. Después de confirmarlo, entra y solicita acceso.",
     };
   }
+  await touchActivityCookie();
   redirect(empresa ? `/acceso?empresa=${encodeURIComponent(empresa)}` : "/acceso");
 }

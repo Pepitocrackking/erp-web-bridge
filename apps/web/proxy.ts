@@ -1,9 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  ACTIVITY_COOKIE,
+  ACTIVITY_COOKIE_MAX_AGE_S,
+  checkActivity,
+  idleTimeoutMs,
+  isProtectedPath,
+} from "./lib/idle";
 import { supabaseEnv } from "./lib/supabase/env";
-
-/** Rutas que exigen sesión. Todo lo demás (portada, login) es público. */
-const PROTECTED_PREFIXES = ["/catalogo", "/carrito", "/acceso", "/admin", "/cuenta"];
 
 /**
  * Refresca la sesión de Supabase en cada petición (los Server Components no pueden escribir
@@ -34,9 +38,38 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
-  const isProtected = PROTECTED_PREFIXES.some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`),
-  );
+  const isProtected = isProtectedPath(pathname);
+
+  if (user && isProtected) {
+    // Inactividad: la cookie de actividad la renueva el navegador mientras el usuario hace algo
+    // (app/idle-guard.tsx). Si está más vieja que el límite —alguien dejó la sesión abierta y el
+    // navegador cerrado—, se termina la sesión aquí, antes de servir nada.
+    const verdict = checkActivity(
+      request.cookies.get(ACTIVITY_COOKIE)?.value,
+      Date.now(),
+      idleTimeoutMs(),
+    );
+    if (verdict === "expired") {
+      await supabase.auth.signOut({ scope: "local" });
+      const login = request.nextUrl.clone();
+      login.pathname = "/login";
+      login.search = "?motivo=inactividad";
+      const redirect = NextResponse.redirect(login);
+      for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+      redirect.cookies.delete(ACTIVITY_COOKIE);
+      return redirect;
+    }
+    // Sesiones anteriores a esta función (o sin cookie): empiezan a contar desde ahora.
+    if (verdict === "missing") {
+      response.cookies.set(ACTIVITY_COOKIE, String(Date.now()), {
+        path: "/",
+        maxAge: ACTIVITY_COOKIE_MAX_AGE_S,
+        sameSite: "lax",
+        secure: request.nextUrl.protocol === "https:",
+      });
+    }
+  }
+
   if (!user && isProtected) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";

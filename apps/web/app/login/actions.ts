@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { demoAdminCredentials } from "../../lib/demo";
+import { clearActivityCookie, touchActivityCookie } from "../../lib/idle-cookie";
 import type { FormState } from "../../lib/form-state";
 import {
   classifySignInError,
@@ -49,6 +50,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
     failure = networkFailure();
   }
   if (failure) return failed(failure, email);
+  await touchActivityCookie();
   // Sin acceso aprobado todavía, /catalogo manda a /acceso, que explica el estado de la solicitud.
   redirect("/catalogo");
 }
@@ -63,11 +65,24 @@ export async function signInDemo(): Promise<void> {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(credentials);
   if (error) redirect("/login?demo=error");
+  await touchActivityCookie();
   redirect("/admin");
 }
 
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  await clearActivityCookie();
   redirect("/login");
+}
+
+/**
+ * Cierre por inactividad (lo dispara `app/idle-guard.tsx`): termina la sesión de este navegador y
+ * vuelve al login con el motivo. `scope: "local"` no toca las sesiones del usuario en otros equipos.
+ */
+export async function signOutForInactivity() {
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "local" });
+  await clearActivityCookie();
+  redirect("/login?motivo=inactividad");
 }
