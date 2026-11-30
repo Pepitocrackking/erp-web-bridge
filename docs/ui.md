@@ -84,3 +84,19 @@ Tres piezas, cada una para un caso:
 Los botones sueltos de `admin/precios`, `admin/notificaciones`, `admin/solicitudes` y
 `cuenta/notificaciones` siguen siendo `<button>` con clases propias (sus mensajes ya usan `Alert`);
 se migrarán al tocarlas.
+
+## Mis pedidos y selector de empresa
+
+- **`/pedidos`** (solo compradores; el personal va a `/admin`, sin sesión a `/login`): historial paginado
+  (20 por página) con referencia (el número del ERP si ya existe y, si no, los 8 primeros del id),
+  fecha en hora de Caracas, estado, total en USD y en Bs **con la tasa que regía al pedir** y las
+  líneas con el nombre del producto. Los estados están escritos para el comprador
+  (`customerOrderStatus` en `lib/orders-history.ts`: Recibido, En revisión, Aprobado, Rechazado,
+  Anulado, Con problemas); el motivo técnico de un error **no** se muestra, es del personal.
+- **Selector de empresa** (`app/org-switcher.tsx`): aparece en la cabecera del catálogo, el carrito,
+  `/pedidos` y el panel solo si el usuario pertenece a más de una. La elegida se guarda en la
+  cookie `erpwb_org` (httpOnly) y **nunca se obedece sin comprobarla** contra sus membresías
+  (`pickMembership`): una cookie ajena se ignora. `fetchMembership` ya la tiene en cuenta, así que
+  todas las pantallas trabajan con la empresa elegida. Salir borra la cookie.
+- **Carrito por empresa:** `cartScope(userId, orgId)` da la clave del carrito; quien compra a dos
+  proveedores no mezcla productos.

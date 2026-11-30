@@ -10,7 +10,13 @@ export interface CartItem {
   quantity: number;
 }
 
-export const cartKey = (userId: string) => `erpwb.cart.v1.${userId}`;
+export const cartKey = (scope: string) => `erpwb.cart.v1.${scope}`;
+
+/**
+ * Un carrito por usuario Y por empresa: quien compra a dos proveedores no mezcla productos (los
+ * SKU de uno no existen en el otro). Es lo que se pasa como `userId` a `useCart`.
+ */
+export const cartScope = (userId: string, orgId: string) => `${userId}.${orgId}`;
 
 const SKU_MAX_LENGTH = 64;
 

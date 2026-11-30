@@ -32,7 +32,14 @@ export const ACTIVITY_THROTTLE_MS = 1_000;
 export const ACTIVITY_COOKIE_MAX_AGE_S = 30 * 24 * 60 * 60;
 
 /** Rutas que exigen sesión (las mismas para el proxy y para el temporizador del navegador). */
-export const PROTECTED_PREFIXES = ["/catalogo", "/carrito", "/acceso", "/admin", "/cuenta"];
+export const PROTECTED_PREFIXES = [
+  "/catalogo",
+  "/carrito",
+  "/pedidos",
+  "/acceso",
+  "/admin",
+  "/cuenta",
+];
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));

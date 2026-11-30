@@ -4,11 +4,13 @@ import { redirect } from "next/navigation";
 import {
   fetchCatalog,
   fetchCategories,
-  fetchMembership,
+  fetchMembershipChoice,
   parseCatalogParams,
   type CatalogParams,
 } from "../../lib/catalog";
 import { createClient } from "../../lib/supabase/server";
+import { cartScope } from "../../lib/cart";
+import { OrgSwitcher } from "../org-switcher";
 import { CartLink } from "./cart-link";
 import { CatalogLive } from "./catalog-live";
 import { ProductCard } from "./product-card";
@@ -38,7 +40,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const membership = await fetchMembership(supabase, user.id);
+  const { current: membership, all: memberships } = await fetchMembershipChoice(supabase, user.id);
   // Sin empresa todavía: pedir acceso (o ver el estado de la solicitud).
   if (!membership) redirect("/acceso");
 
@@ -59,7 +61,19 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {membership.role === "customer" && <CartLink userId={user.id} />}
+          <OrgSwitcher
+            memberships={memberships}
+            currentOrgId={membership.orgId}
+            returnTo="/catalogo"
+          />
+          {membership.role === "customer" && (
+            <CartLink userId={cartScope(user.id, membership.orgId)} />
+          )}
+          {membership.role === "customer" && (
+            <ButtonLink href="/pedidos" size="sm">
+              Mis pedidos
+            </ButtonLink>
+          )}
           {membership.role === "customer" && (
             <ButtonLink href="/cuenta/notificaciones" size="sm">
               Avisos por WhatsApp
@@ -126,7 +140,10 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {catalog.items.map((item) => (
             <li key={item.id}>
-              <ProductCard item={item} buyerId={buyer ? user.id : undefined} />
+              <ProductCard
+                item={item}
+                buyerId={buyer ? cartScope(user.id, membership.orgId) : undefined}
+              />
             </li>
           ))}
         </ul>

@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { demoAdminCredentials } from "../../lib/demo";
+import { cookies } from "next/headers";
 import { clearActivityCookie, touchActivityCookie } from "../../lib/idle-cookie";
+import { ORG_COOKIE } from "../../lib/org-selection";
 import type { FormState } from "../../lib/form-state";
 import {
   classifySignInError,
@@ -73,6 +75,7 @@ export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   await clearActivityCookie();
+  (await cookies()).delete(ORG_COOKIE);
   redirect("/login");
 }
 
@@ -84,5 +87,6 @@ export async function signOutForInactivity() {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });
   await clearActivityCookie();
+  (await cookies()).delete(ORG_COOKIE);
   redirect("/login?motivo=inactividad");
 }

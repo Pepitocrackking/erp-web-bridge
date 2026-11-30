@@ -5,6 +5,7 @@ import {
   type ResolvedPrice,
 } from "@erp-web-bridge/shared-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ORG_COOKIE, isOrgId, pickMembership } from "./org-selection";
 
 export const CATALOG_PAGE_SIZE = 24;
 const SEARCH_MAX_LENGTH = 80;
@@ -12,6 +13,8 @@ const SEARCH_MAX_LENGTH = 80;
 const PAGE_MAX = 100_000;
 /** A partir de cuántas unidades se avisa "Quedan N". */
 const LOW_STOCK_THRESHOLD = 10;
+/** Tope de organizaciones que se leen para un usuario (más de esto es un error o un abuso). */
+const MAX_MEMBERSHIPS = 50;
 
 export type OrgRole = "owner" | "admin" | "staff" | "customer";
 
@@ -172,37 +175,80 @@ export interface Membership {
 }
 
 /**
- * Organización del usuario. Un usuario puede pertenecer a varias; por ahora se usa la primera
- * (la más antigua). RLS solo deja ver membresías propias a quien no es administrador, y los
- * administradores ven las de toda su organización: por eso se filtra por `user_id`.
+ * Todas las organizaciones a las que pertenece el usuario, de la más antigua a la más nueva. RLS
+ * solo deja ver membresías propias a quien no es administrador, y los administradores ven las de
+ * toda su organización: por eso se filtra por `user_id`.
  */
-export async function fetchMembership(
+export async function fetchMemberships(
   supabase: SupabaseClient,
   userId: string,
-): Promise<Membership | null> {
-  const { data: member, error } = await supabase
+): Promise<Membership[]> {
+  const { data: members, error } = await supabase
     .from("org_members")
     .select("org_id, role, customer_id")
     .eq("user_id", userId)
     .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+    .limit(MAX_MEMBERSHIPS);
   if (error) throw new Error(`No se pudo leer la membresía: ${error.message}`);
-  if (!member) return null;
+  if (!members || members.length === 0) return [];
 
-  const { data: org, error: orgError } = await supabase
+  const { data: orgs, error: orgError } = await supabase
     .from("organizations")
     .select("id, name, exchange_rate_bs")
-    .eq("id", member.org_id)
-    .single();
+    .in(
+      "id",
+      members.map((m) => m.org_id),
+    );
   if (orgError) throw new Error(`No se pudo leer la organización: ${orgError.message}`);
-  return {
-    orgId: org.id,
-    orgName: org.name,
-    role: member.role as OrgRole,
-    customerId: member.customer_id,
-    rateBs: Number(org.exchange_rate_bs),
-  };
+  const byId = new Map((orgs ?? []).map((o) => [o.id, o]));
+  return members.flatMap((m) => {
+    const org = byId.get(m.org_id);
+    if (!org) return [];
+    return [
+      {
+        orgId: org.id,
+        orgName: org.name,
+        role: m.role as OrgRole,
+        customerId: m.customer_id,
+        rateBs: Number(org.exchange_rate_bs),
+      },
+    ];
+  });
+}
+
+/** La organización elegida en el selector (cookie), solo si el usuario sigue siendo miembro. */
+async function preferredOrgId(): Promise<string | null> {
+  try {
+    const { cookies } = await import("next/headers");
+    const value = (await cookies()).get(ORG_COOKIE)?.value ?? null;
+    return value && isOrgId(value) ? value : null;
+  } catch {
+    return null; // fuera de una petición (pruebas, scripts): sin preferencia
+  }
+}
+
+export interface MembershipChoice {
+  /** La organización con la que se trabaja ahora (null si no pertenece a ninguna). */
+  current: Membership | null;
+  /** Todas, para el selector (solo se muestra si hay más de una). */
+  all: Membership[];
+}
+
+/** La organización actual del usuario y las demás a las que puede cambiar. */
+export async function fetchMembershipChoice(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<MembershipChoice> {
+  const all = await fetchMemberships(supabase, userId);
+  return { current: pickMembership(all, await preferredOrgId()), all };
+}
+
+/** La organización actual del usuario (la elegida en el selector o, si no, la más antigua). */
+export async function fetchMembership(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<Membership | null> {
+  return (await fetchMembershipChoice(supabase, userId)).current;
 }
 
 export interface CategoryCount {

@@ -71,14 +71,12 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
           Referencia: <span data-testid="placed-id">{placed.id.slice(0, 8)}</span>. {orgName} lo
           recibirá como borrador en su sistema para aprobarlo.
         </p>
-        <ButtonLink
-          href="/catalogo"
-          variant="secondary"
-          className="mt-4"
-          icon={<CartIcon className="size-4" />}
-        >
-          Seguir comprando
-        </ButtonLink>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <ButtonLink href="/catalogo" variant="secondary" icon={<CartIcon className="size-4" />}>
+            Seguir comprando
+          </ButtonLink>
+          <ButtonLink href="/pedidos">Ver mis pedidos</ButtonLink>
+        </div>
       </section>
     );
   }

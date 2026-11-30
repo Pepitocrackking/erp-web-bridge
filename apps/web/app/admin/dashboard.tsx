@@ -1,7 +1,7 @@
 "use client";
 
 import { formatBs, formatUsd, usdToBs } from "@erp-web-bridge/shared-types";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   PANEL_LIST_SIZE,
   agentStatus,
@@ -95,12 +95,15 @@ export function AdminDashboard({
   orgName,
   canSetRate,
   showSimulator,
+  orgSwitcher,
   initial,
 }: {
   orgId: string;
   orgName: string;
   canSetRate: boolean;
   showSimulator: boolean;
+  /** Selector de empresa (solo se ve si el usuario pertenece a varias). */
+  orgSwitcher?: ReactNode;
   initial: DashboardData;
 }) {
   const supabase = useMemo(() => createClient(), []);
@@ -213,6 +216,7 @@ export function AdminDashboard({
           aria-label="Navegación del panel"
           className="flex flex-wrap items-center gap-2 text-sm"
         >
+          {orgSwitcher}
           <a
             href="#alertas"
             data-testid="alert-counter"
