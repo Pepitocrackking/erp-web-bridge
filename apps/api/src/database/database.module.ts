@@ -1,13 +1,14 @@
 import { Global, Inject, Injectable, Module, type OnModuleDestroy } from "@nestjs/common";
 import { Pool, type PoolClient } from "pg";
 import { APP_CONFIG, loadConfig, type AppConfig } from "../config";
+import { buildPoolConfig } from "./pool-config";
 
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
   readonly pool: Pool;
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
-    this.pool = new Pool({ connectionString: config.databaseUrl, max: 10 });
+    this.pool = new Pool(buildPoolConfig(config));
   }
 
   /**

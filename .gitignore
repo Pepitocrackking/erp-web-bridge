@@ -27,3 +27,7 @@ playwright-report/
 .demo/
 .agent-keys/
 *.key
+
+# Enlace local con el proyecto de Vercel
+.vercel/
+test-results-deployed/

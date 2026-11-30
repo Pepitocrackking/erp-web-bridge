@@ -4,7 +4,13 @@ describe("loadConfig", () => {
   it("sin variables usa la base local de Supabase y límites por defecto", () => {
     const c = loadConfig({});
     expect(c.databaseUrl).toContain("127.0.0.1:54322");
-    expect(c.rateLimit).toEqual({ windowSeconds: 60, default: 120, sync: 60, strict: 20 });
+    expect(c.rateLimit).toEqual({
+      store: "memory",
+      windowSeconds: 60,
+      default: 120,
+      sync: 60,
+      strict: 20,
+    });
     expect(c.trustProxy).toBe(false);
     expect(c.docsEnabled).toBe(true);
   });
@@ -16,7 +22,7 @@ describe("loadConfig", () => {
       RATE_LIMIT_SYNC: "3",
       RATE_LIMIT_STRICT: "2",
     });
-    expect(c.rateLimit).toEqual({ windowSeconds: 10, default: 5, sync: 3, strict: 2 });
+    expect(c.rateLimit).toMatchObject({ windowSeconds: 10, default: 5, sync: 3, strict: 2 });
   });
 
   it.each(["0", "-5", "abc", "", "1.5", "NaN"])(
@@ -30,6 +36,22 @@ describe("loadConfig", () => {
       });
     },
   );
+
+  it("INTERNAL_TICK_SECRET: solo se acepta de 32 caracteres o más; si no, los endpoints internos quedan apagados", () => {
+    expect(loadConfig({}).internal.tickSecret).toBeNull();
+    expect(loadConfig({ INTERNAL_TICK_SECRET: "" }).internal.tickSecret).toBeNull();
+    expect(loadConfig({ INTERNAL_TICK_SECRET: "a".repeat(31) }).internal.tickSecret).toBeNull();
+    expect(
+      loadConfig({ INTERNAL_TICK_SECRET: "  " + "a".repeat(32) + " " }).internal.tickSecret,
+    ).toBe("a".repeat(32));
+  });
+
+  it("RATE_LIMIT_STORE: memoria por defecto; solo «postgres» activa el contador compartido", () => {
+    expect(loadConfig({}).rateLimit.store).toBe("memory");
+    expect(loadConfig({ RATE_LIMIT_STORE: "postgres" }).rateLimit.store).toBe("postgres");
+    expect(loadConfig({ RATE_LIMIT_STORE: " Postgres " }).rateLimit.store).toBe("postgres");
+    expect(loadConfig({ RATE_LIMIT_STORE: "redis" }).rateLimit.store).toBe("memory");
+  });
 
   it("TRUST_PROXY: número de saltos, true o apagado", () => {
     expect(loadConfig({ TRUST_PROXY: "1" }).trustProxy).toBe(1);

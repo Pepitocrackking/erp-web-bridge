@@ -1,4 +1,9 @@
 export interface RateLimitConfig {
+  /**
+   * RATE_LIMIT_STORE: dónde se cuentan las peticiones. `memory` (por defecto): en el proceso, suficiente con una sola
+   * instancia (Docker, local). `postgres`: en la base, compartido entre instancias (obligatorio en Vercel).
+   */
+  store: "memory" | "postgres";
   /** Ventana de conteo en segundos. */
   windowSeconds: number;
   /** Peticiones por ventana, por IP y por ruta, en el resto de endpoints. */
@@ -62,8 +67,24 @@ export interface WhatsAppConfig {
   schedulerEnabled: boolean;
 }
 
+/** Conexión a PostgreSQL: tamaño del pool y CA propia para el TLS del pooler de Supabase. */
+export interface DatabasePoolConfig {
+  /** DATABASE_POOL_MAX: conexiones por instancia. En funciones sin servidor, 1 a 3 (cada instancia tiene su pool). */
+  max: number;
+  /** DATABASE_CA_FILE: certificado raíz (PEM) con el que se verifica el servidor. Vacío = CA del sistema. */
+  caFile: string | null;
+}
+
+/** Endpoints internos que dispara el planificador (`pg_cron` + `pg_net`) en lugar de temporizadores. */
+export interface InternalConfig {
+  /** INTERNAL_TICK_SECRET: cabecera `x-internal-secret`. Menos de 32 caracteres o vacío = endpoints apagados (404). */
+  tickSecret: string | null;
+}
+
 export interface AppConfig {
+  internal: InternalConfig;
   databaseUrl: string;
+  database: DatabasePoolConfig;
   /** Secreto HS256 con el que Supabase Auth firma los JWT (SUPABASE_JWT_SECRET). */
   jwtSecret: string;
   /**
@@ -91,6 +112,13 @@ function positiveInt(raw: string | undefined, fallback: number): number {
   if (raw === undefined || !/^[0-9]+$/.test(raw.trim())) return fallback;
   const n = Number(raw);
   return Number.isSafeInteger(n) && n > 0 ? n : fallback;
+}
+
+/** Un secreto corto se rechaza (queda apagado) en vez de aceptarse: es adivinable. */
+export const MIN_TICK_SECRET_LENGTH = 32;
+function parseTickSecret(raw: string | undefined): string | null {
+  const value = raw?.trim();
+  return value && value.length >= MIN_TICK_SECRET_LENGTH ? value : null;
 }
 
 function parseTrustProxy(raw: string | undefined): boolean | number {
@@ -142,10 +170,16 @@ function parseSourceUrl(
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     databaseUrl: env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+    internal: { tickSecret: parseTickSecret(env.INTERNAL_TICK_SECRET) },
+    database: {
+      max: positiveInt(env.DATABASE_POOL_MAX, 10),
+      caFile: env.DATABASE_CA_FILE?.trim() || null,
+    },
     jwtSecret: env.SUPABASE_JWT_SECRET ?? "super-secret-jwt-token-with-at-least-32-characters-long",
     jwksUrl: env.SUPABASE_JWKS_URL ?? "http://127.0.0.1:54321/auth/v1/.well-known/jwks.json",
     jwtIssuer: env.SUPABASE_JWT_ISSUER?.trim() || null,
     rateLimit: {
+      store: env.RATE_LIMIT_STORE?.trim().toLowerCase() === "postgres" ? "postgres" : "memory",
       windowSeconds: positiveInt(env.RATE_LIMIT_WINDOW_SECONDS, 60),
       default: positiveInt(env.RATE_LIMIT_DEFAULT, 120),
       sync: positiveInt(env.RATE_LIMIT_SYNC, 60),

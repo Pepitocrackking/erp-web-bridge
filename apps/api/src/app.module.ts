@@ -5,9 +5,11 @@ import { AgentModule } from "./agent/agent.module";
 import { AuthModule } from "./auth/auth.module";
 import { limitFor } from "./common/rate-limit";
 import { APP_CONFIG, type AppConfig } from "./config";
-import { DatabaseModule } from "./database/database.module";
+import { PostgresThrottlerStorage } from "./common/postgres-throttler.storage";
+import { DatabaseModule, DatabaseService } from "./database/database.module";
 import { ExchangeRateModule } from "./exchange-rate/exchange-rate.module";
 import { HealthController } from "./health.controller";
+import { InternalModule } from "./internal/internal.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { OrdersModule } from "./orders/orders.module";
 import { SyncModule } from "./sync/sync.module";
@@ -19,10 +21,15 @@ import { SyncModule } from "./sync/sync.module";
     // así que también frena los intentos con credenciales falsas. El límite de cada ruta sale de
     // su grupo (`@RateLimit`) y de la configuración.
     ThrottlerModule.forRootAsync({
-      inject: [APP_CONFIG],
-      useFactory: (config: AppConfig) => {
+      inject: [APP_CONFIG, DatabaseService],
+      useFactory: (config: AppConfig, db: DatabaseService) => {
         const reflector = new Reflector();
         return {
+          // En memoria (por defecto) o en Postgres, compartido entre instancias (RATE_LIMIT_STORE).
+          storage:
+            config.rateLimit.store === "postgres"
+              ? new PostgresThrottlerStorage(db.pool)
+              : undefined,
           errorMessage: "Demasiadas solicitudes. Reintenta más tarde.",
           throttlers: [
             {
@@ -40,6 +47,7 @@ import { SyncModule } from "./sync/sync.module";
     ExchangeRateModule,
     OrdersModule,
     NotificationsModule,
+    InternalModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

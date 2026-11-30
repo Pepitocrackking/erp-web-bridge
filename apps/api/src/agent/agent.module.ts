@@ -7,5 +7,6 @@ import { AgentController } from "./agent.controller";
   imports: [AuthModule],
   controllers: [AgentController],
   providers: [AgentAlertsService],
+  exports: [AgentAlertsService],
 })
 export class AgentModule {}
