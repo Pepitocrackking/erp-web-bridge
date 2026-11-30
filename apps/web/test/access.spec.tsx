@@ -1,4 +1,9 @@
-import { accessErrorMessage, normalizeTaxId, suggestCustomer } from "../lib/access";
+import {
+  accessErrorMessage,
+  accessGateNotice,
+  normalizeTaxId,
+  suggestCustomer,
+} from "../lib/access";
 
 describe("normalizeTaxId (igual que private.normalize_tax_id en SQL)", () => {
   it("quita separadores y pasa a mayúsculas", () => {
@@ -41,5 +46,36 @@ describe("accessErrorMessage", () => {
     expect(accessErrorMessage(undefined)).toBe(
       "No se pudo completar la operación. Inténtalo de nuevo.",
     );
+  });
+});
+
+describe("accessGateNotice", () => {
+  it("sin solicitudes invita a pedir acceso", () => {
+    expect(accessGateNotice([])).toEqual({
+      tone: "info",
+      text: expect.stringMatching(/todavía no tiene acceso/),
+    });
+  });
+
+  it("con una solicitud en espera avisa que debe revisarla el proveedor", () => {
+    expect(accessGateNotice([{ status: "rejected" }, { status: "pending" }]).text).toMatch(
+      /debe revisarla/,
+    );
+  });
+
+  it("si solo hay rechazadas advierte y ofrece volver a pedir", () => {
+    const notice = accessGateNotice([{ status: "rejected" }]);
+    expect(notice.tone).toBe("warning");
+    expect(notice.text).toMatch(/no aceptó/);
+  });
+
+  it("no repite las palabras de las etiquetas de estado", () => {
+    for (const requests of [
+      [],
+      [{ status: "pending" as const }],
+      [{ status: "rejected" as const }],
+    ]) {
+      expect(accessGateNotice(requests).text).not.toMatch(/aprobaci[oó]n|rechazada/i);
+    }
   });
 });

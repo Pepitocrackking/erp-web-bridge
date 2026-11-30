@@ -129,6 +129,24 @@ test.describe("registro y aprobación de compradores", () => {
     await expect(page.getByText("Rechazada")).toHaveCount(0);
   });
 
+  test("una cuenta sin acceso ve un aviso propio, también al volver a entrar", async ({ page }) => {
+    const email = uniqueEmail("sinacceso");
+    await register(page, email);
+    await expect(page.getByTestId("access-notice")).toContainText(
+      "Tu cuenta todavía no tiene acceso a ningún catálogo",
+    );
+    await logout(page);
+
+    // Entrar de nuevo con la cuenta sin acceso lleva a /acceso (no a un catálogo vacío ni a un error).
+    await login(page, email);
+    await expect(page).toHaveURL(/\/acceso/);
+    await expect(page.getByTestId("access-notice")).toBeVisible();
+
+    // Con una solicitud enviada el aviso cambia.
+    await askAccess(page, "demo-saint", "J-30000001-1");
+    await expect(page.getByTestId("access-notice")).toContainText("debe revisarla");
+  });
+
   test("pedir acceso a una empresa que no existe da un error claro", async ({ page }) => {
     await register(page, uniqueEmail("noexiste"));
     await askAccess(page, "empresa-fantasma", "J-30000001-1");

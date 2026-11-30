@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { fetchMyRequests } from "../../lib/access";
+import { Alert } from "../../components/ui";
+import { accessGateNotice, fetchMyRequests } from "../../lib/access";
 import { fetchMembership } from "../../lib/catalog";
 import { createClient } from "../../lib/supabase/server";
 import { AccessForm } from "./access-form";
@@ -28,6 +29,7 @@ export default async function AccessPage({
   const raw = (await searchParams).empresa;
   const empresa = ((Array.isArray(raw) ? raw[0] : raw) ?? "").slice(0, 60);
   const requests = await fetchMyRequests(supabase, user.id);
+  const notice = accessGateNotice(requests);
 
   return (
     <main className="mx-auto flex max-w-lg flex-col gap-6 p-6">
@@ -38,6 +40,10 @@ export default async function AccessPage({
         </div>
         <SignOutButton />
       </header>
+
+      <Alert tone={notice.tone} data-testid="access-notice">
+        {notice.text}
+      </Alert>
 
       {requests.length > 0 && (
         <section aria-label="Tus solicitudes" className="flex flex-col gap-3">

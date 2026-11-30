@@ -2,6 +2,33 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type AccessStatus = "pending" | "approved" | "rejected";
 
+/**
+ * Aviso de la pantalla `/acceso` para quien inició sesión pero aún no tiene acceso a un catálogo.
+ * Los textos evitan las palabras de las etiquetas de estado («Pendiente de aprobación»,
+ * «Rechazada») para no duplicarlas en la pantalla.
+ */
+export function accessGateNotice(requests: { status: AccessStatus }[]): {
+  tone: "info" | "warning";
+  text: string;
+} {
+  if (requests.length === 0) {
+    return {
+      tone: "info",
+      text: "Tu cuenta todavía no tiene acceso a ningún catálogo. Solicítalo con el formulario de abajo.",
+    };
+  }
+  if (requests.some((r) => r.status === "pending")) {
+    return {
+      tone: "info",
+      text: "Tu solicitud ya fue enviada. Tu proveedor debe revisarla: vuelve más tarde.",
+    };
+  }
+  return {
+    tone: "warning",
+    text: "Tu proveedor no aceptó tu última solicitud. Revisa el motivo y envía otra si hace falta.",
+  };
+}
+
 /** Campos del formulario de `/acceso`, tal como se escribieron (sin recortar ni validar). */
 export interface AccessFields {
   empresa: string;
