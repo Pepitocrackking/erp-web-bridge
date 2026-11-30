@@ -253,8 +253,8 @@ Rama: `phase-14/whatsapp`
 - [x] **14.4** Panel: configuración, plantillas y registro de envíos.
 
 ### Gate 14
-- [ ] E2E con el simulador: cada evento genera su mensaje una sola vez, sin consentimiento no se envía.
-- [ ] No hay credenciales en el repositorio.
+- [x] E2E con el simulador: cada evento genera su mensaje una sola vez, sin consentimiento no se envía.
+- [x] No hay credenciales en el repositorio.
 
 ---
 
