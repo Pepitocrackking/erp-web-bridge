@@ -61,7 +61,7 @@ case "${1:-}" in
     ;;
   alt-drop)
     wait_ready
-    docker exec -i saint-sql bash -c '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -b -Q "IF DB_ID(N''SAINT_ALT'') IS NOT NULL BEGIN ALTER DATABASE SAINT_ALT SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE SAINT_ALT; END"'
+    sql_file "$TOOLS/alt-drop.sql"
     echo "SAINT_ALT borrada"
     ;;
   down)

@@ -73,8 +73,7 @@ switch ($Command) {
     }
     'alt-drop' {
         Wait-SaintReady
-        docker exec saint-sql bash -c '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -b -Q "IF DB_ID(N''SAINT_ALT'') IS NOT NULL BEGIN ALTER DATABASE SAINT_ALT SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE SAINT_ALT; END"'
-        if ($LASTEXITCODE -ne 0) { throw "sqlcmd fallo con codigo $LASTEXITCODE" }
+        Invoke-SqlFile (Join-Path $Tools 'alt-drop.sql')
         Write-Host 'SAINT_ALT borrada'
     }
     'down' { Invoke-Native docker @('compose', 'down') }
