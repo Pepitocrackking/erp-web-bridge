@@ -131,7 +131,7 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
 
 
 ## Siguiente acción
-**Pasar `phase-gate` a la Fase 16** (todas las tareas están marcadas). Gate 16: (1) teléfono en otra red: lo confirma el usuario; la pasada móvil con Playwright ya pasó; (2) avisos y tasa por `pg_cron` sin doble envío; (3) rate limiting con dos instancias, gitleaks y bundle sin secretos.
+**Cerrar el `phase-gate` de la Fase 16**: solo falta la confirmación del usuario de la prueba en un teléfono real (ver «Bloqueos»). Sin push ni PR hasta entonces.
 
 **Relevo para 16.1:**
 - La API arranca en `apps/api/src/main.ts` con `NestFactory` y `configureApp` (`src/setup.ts`); hay que añadir un handler para Vercel (por ejemplo `api/index.ts` que reutilice el `AppModule` y exporte un handler `(req, res)`) sin romper `node dist/main.js` (Docker y local). Comprobar el tamaño y el arranque en frío, y que `DatabaseService` use un pool pequeño (`max` 1 a 3) contra el pooler 6543 con `NODE_EXTRA_CA_CERTS` y `sslmode=require` (en Vercel el certificado se puede incluir en el repositorio: es público).
@@ -212,7 +212,7 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
 - **La API para las pruebas de la fase** no queda corriendo sola: `PORT=3001 node apps/api/dist/main.js` en segundo plano (`curl localhost:3001/health`).
 
 ## Bloqueos y preguntas abiertas
-- Ninguno.
+- **Gate 16, primer criterio:** falta que el usuario confirme la prueba desde su **teléfono real y otra red** (datos móviles): entrar a https://erp-web-bridge-web.vercel.app con el comprador de pruebas, ver el catálogo y enviar un pedido. Todo lo demás del Gate está verificado y comiteado en `phase-16/vercel-deploy` (evidencia en `docs/evidence/phase-16.md`). Al confirmarlo: marcar ese criterio, `git push -u origin phase-16/vercel-deploy`, PR «Fase 16: Despliegue en Vercel», CI en verde y `gh pr merge --merge`; luego la rama `phase-17/web-polish`.
 
 ## Cómo levantar el proyecto
 - **Todo con un comando:** `pnpm demo` (instala, levanta Supabase y el sandbox de Saint, compila, arranca API, web en modo demo y agente real, y verifica el flujo completo; ~4 min). `pnpm demo:stop` lo detiene. Ejecutarlo en PRIMER plano (no con `run_in_background`). Tras un demo, `pnpm db:reset` antes de `pnpm e2e`.
