@@ -26,10 +26,10 @@ export const SIM_PHONE_ID = "SIM_PHONE";
 /** Texto de cada plantilla conocida (para ver el mensaje armado). Una plantilla desconocida responde 132001, como Meta. */
 export const SIM_TEMPLATES = {
   erp_bridge_pedido_recibido: "Recibimos tu pedido {{1}} por {{2}}. Te avisaremos cuando llegue al sistema del comercio.",
-  erp_bridge_nuevo_pedido: "Nuevo pedido {{2}} de {{1}} por {{3}}.",
+  erp_bridge_nuevo_pedido: "Nuevo pedido recibido en la tienda. Número de pedido: {{2}}. Cliente: {{1}}. Total del pedido: {{3}}. Revisa el detalle en el panel de administración.",
   erp_bridge_pedido_en_erp: "Tu pedido {{1}} ya está en el sistema del comercio (referencia {{2}}).",
   erp_bridge_pedido_rechazado: "No pudimos procesar tu pedido {{1}}. El comercio se pondrá en contacto contigo.",
-  erp_bridge_pedido_error: "El pedido {{2}} de {{1}} fue rechazado por el ERP: {{3}}.",
+  erp_bridge_pedido_error: "Atención: el ERP rechazó un pedido. Número de pedido: {{2}}. Cliente: {{1}}. Motivo del rechazo: {{3}}. Revisa el pedido y reintenta desde el panel de administración.",
   erp_bridge_acceso_aprobado: "Tu acceso a {{1}} fue aprobado. Ya puedes hacer tus pedidos.",
   erp_bridge_agente_sin_conexion: "El agente local de {{1}} no da señales desde hace {{2}} min. El catálogo muestra el último estado válido.",
 };

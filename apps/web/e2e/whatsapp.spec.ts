@@ -178,7 +178,9 @@ test.describe.serial("Gate 14: avisos por WhatsApp (simulador)", () => {
     const [m] = await to(STAFF_PHONE);
     expect(m!.template).toBe("erp_bridge_nuevo_pedido");
     expect(m!.params).toEqual(["Bodega WhatsApp", short(order), "$ 20,00"]);
-    expect(m!.text).toBe(`Nuevo pedido ${short(order)} de Bodega WhatsApp por $ 20,00.`);
+    expect(m!.text).toBe(
+      `Nuevo pedido recibido en la tienda. Número de pedido: ${short(order)}. Cliente: Bodega WhatsApp. Total del pedido: $ 20,00. Revisa el detalle en el panel de administración.`,
+    );
     await settle(page);
     expect(await messages()).toHaveLength(1); // ni repite, ni escribe al comprador (no dio su consentimiento)
 

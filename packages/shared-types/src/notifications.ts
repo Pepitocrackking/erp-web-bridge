@@ -61,7 +61,7 @@ export const NOTIFICATION_TEMPLATES = [
     defaultName: "erp_bridge_nuevo_pedido",
     defaultLanguage: "es",
     params: ["cliente", "pedido", "total"],
-    body: "Nuevo pedido {{2}} de {{1}} por {{3}}.",
+    body: "Nuevo pedido recibido en la tienda. Número de pedido: {{2}}. Cliente: {{1}}. Total del pedido: {{3}}. Revisa el detalle en el panel de administración.",
   },
   {
     key: "order_synced_customer",
@@ -91,7 +91,7 @@ export const NOTIFICATION_TEMPLATES = [
     defaultName: "erp_bridge_pedido_error",
     defaultLanguage: "es",
     params: ["cliente", "pedido", "motivo"],
-    body: "El pedido {{2}} de {{1}} fue rechazado por el ERP: {{3}}.",
+    body: "Atención: el ERP rechazó un pedido. Número de pedido: {{2}}. Cliente: {{1}}. Motivo del rechazo: {{3}}. Revisa el pedido y reintenta desde el panel de administración.",
   },
   {
     key: "access_approved_customer",
