@@ -6,7 +6,7 @@ La web y la API se despliegan como contenedores (`apps/web/Dockerfile` y `apps/a
 comercio:  erp-agent ──HTTPS──▶  API (contenedor)  ──▶  Supabase (nube)  ◀── navegador ── Web (contenedor)
 ```
 
-> **Qué está probado y qué no.** Las imágenes, el `docker-compose.prod.yml` y la configuración se probaron en local contra la pila de Supabase de desarrollo (ver «Verificación» al final). **No se ha desplegado en ninguna nube**: eso necesita un proyecto de Supabase y un destino con sus credenciales, que no estaban disponibles. Los pasos de esta guía para la nube son el procedimiento previsto; los puntos que podrían requerir un ajuste real están marcados con ⚠.
+> **Qué está probado y qué no.** Las imágenes, el `docker-compose.prod.yml` y la configuración se probaron en local contra la pila de Supabase de desarrollo (ver «Verificación» al final). **El proyecto de Supabase en la nube (plan Free) sí se probó de verdad el 2026-11-30**: ver «Verificado contra Supabase en la nube» al final. **Lo que sigue sin probarse es el destino de los contenedores** (un VPS o servicio con HTTPS): la API y la web se corrieron en local apuntando a la nube.
 
 ## 1. Proyecto de Supabase
 
@@ -34,7 +34,7 @@ comercio:  erp-agent ──HTTPS──▶  API (contenedor)  ──▶  Supabase
 
    **Nunca** pongas la clave `service_role` en la web ni en ningún `NEXT_PUBLIC_*`. La API conecta como `postgres` por `DATABASE_URL` y no la necesita.
 
-   ⚠ Si la API falla al conectar con `SELF_SIGNED_CERT_IN_CHAIN`, descarga el certificado raíz de Supabase (Database → SSL) y pásalo al contenedor con `NODE_EXTRA_CA_CERTS=/ruta/al/certificado.crt` (monta el archivo como volumen de solo lectura). El pooler en modo *transaction* (puerto 6543) es compatible: la API ejecuta todo dentro de transacciones.
+   **TLS con el pooler (comprobado):** una `DATABASE_URL` sin `sslmode` conecta, pero el tramo de la API hasta Supabase va **sin cifrar**. Con `?sslmode=require` Node falla con `SELF_SIGNED_CERT_IN_CHAIN`, porque el pooler usa la CA privada de Supabase. Solución: descarga la raíz **Supabase Root 2021 CA** (Database → Settings → SSL Configuration; también viene en la cadena que sirve el pooler: `openssl s_client -starttls postgres -connect <host-del-pooler>:6543 -showcerts`, tercer certificado, vence en 2031), guárdala y pásala con `NODE_EXTRA_CA_CERTS=/ruta/supabase-ca.crt` (en el contenedor, como volumen de solo lectura) y añade `?sslmode=require` a la URL. El pooler en modo *transaction* (puerto 6543) es compatible: la API ejecuta todo dentro de transacciones. Los proyectos Free dan la conexión directa solo por IPv6: usa el pooler.
 
 ## 2. Configuración
 
@@ -95,3 +95,24 @@ values ('Mi Cliente C.A.', 'mi-cliente', 'saint',
 ## Verificación realizada en local
 
 Todo lo anterior salvo los pasos de la nube se probó con contenedores reales contra la pila de desarrollo (`pnpm db:start`): construcción de las dos imágenes, `docker compose up`, estado *healthy*, usuario sin privilegios, sistema de archivos de solo lectura, la web sin `DEMO_MODE`, y la suite E2E de Playwright (acceso, catálogo, panel, alertas, carrito y pedidos) contra la API y la web **dentro de los contenedores**. Salidas completas en [evidence/phase-8.md](evidence/phase-8.md).
+
+## Verificado contra Supabase en la nube (2026-11-30, plan Free)
+
+Proyecto real (`us-east-2`, PostgreSQL 17), con la API y la web **corriendo en local** apuntando a él:
+
+| Comprobación | Resultado |
+|---|---|
+| `supabase link` y `supabase db push` (sin seed) con el token personal y la contraseña de la base | Las 15 migraciones aplicadas; 17 tablas en `public`, **0 sin RLS**; Realtime con `exchange_rates, notification_outbox, products, sync_logs, web_orders`; triggers de avisos y `retry_notification` |
+| `pnpm test:db` contra la nube (`SUPABASE_DB_URL` = pooler; transacciones que se revierten) | **88 de 88** pasan |
+| Auth | Firma **ES256** (JWKS con una clave); el login con correo y contraseña devuelve un token que la API verifica |
+| Lectura con RLS | El administrador ve solo su organización; `anon` sin sesión recibe 401 |
+| API local → nube | Fijar la tasa manual, crear un pedido (12 × 1,75 = 21 USD con la tasa fijada) y `GET .../notifications/status` funcionan |
+| Conexión con TLS verificado | Funciona con `sslmode=require` y la raíz de Supabase (ver arriba) |
+
+Cosas que descubrió la prueba:
+
+- **No hace falta el panel para casi nada.** Con el token personal (Account → Access Tokens) la API de gestión (`api.supabase.com`) permite listar y crear proyectos, **cambiar la contraseña de la base** (`PATCH /v1/projects/<ref>/database/password`; por SQL no se puede: *Only superusers can alter privileged roles*), leer las claves (`GET /api-keys?reveal=true`), ejecutar SQL (`POST /database/query`) y cambiar la configuración de Auth (`PATCH /config/auth`).
+- **El token personal solo se genera en el panel** (y el panel exige tener un proyecto o una organización creados).
+- **El proyecto Free no entrega el JWT secret legado** y firma con ES256: la API verifica con `SUPABASE_JWKS_URL`. Aun así hay que definir `SUPABASE_JWT_SECRET` con un valor aleatorio propio: el valor por defecto de la API es público y, si se dejara, permitiría falsificar tokens HS256.
+- **Para pruebas**: `mailer_autoconfirm = true` y `site_url`/`uri_allow_list` hacia `localhost` (el correo integrado del plan Free está muy limitado). En producción, SMTP propio y confirmación activada.
+- **Cómo manejar los secretos** sin pasarlos por un chat: [secrets.md](secrets.md).
