@@ -62,8 +62,17 @@ export interface WhatsAppConfig {
   schedulerEnabled: boolean;
 }
 
+/** Conexión a PostgreSQL: tamaño del pool y CA propia para el TLS del pooler de Supabase. */
+export interface DatabasePoolConfig {
+  /** DATABASE_POOL_MAX: conexiones por instancia. En funciones sin servidor, 1 a 3 (cada instancia tiene su pool). */
+  max: number;
+  /** DATABASE_CA_FILE: certificado raíz (PEM) con el que se verifica el servidor. Vacío = CA del sistema. */
+  caFile: string | null;
+}
+
 export interface AppConfig {
   databaseUrl: string;
+  database: DatabasePoolConfig;
   /** Secreto HS256 con el que Supabase Auth firma los JWT (SUPABASE_JWT_SECRET). */
   jwtSecret: string;
   /**
@@ -142,6 +151,10 @@ function parseSourceUrl(
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     databaseUrl: env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+    database: {
+      max: positiveInt(env.DATABASE_POOL_MAX, 10),
+      caFile: env.DATABASE_CA_FILE?.trim() || null,
+    },
     jwtSecret: env.SUPABASE_JWT_SECRET ?? "super-secret-jwt-token-with-at-least-32-characters-long",
     jwksUrl: env.SUPABASE_JWKS_URL ?? "http://127.0.0.1:54321/auth/v1/.well-known/jwks.json",
     jwtIssuer: env.SUPABASE_JWT_ISSUER?.trim() || null,
