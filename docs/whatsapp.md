@@ -90,6 +90,10 @@ parámetros, sin saltos de línea) y ofrece `GET /__messages` (lo recibido, con 
 - Las credenciales de WhatsApp solo salen del entorno. El repositorio no contiene ninguna (gitleaks en el CI; los ejemplos usan `sim-token`,
   un valor del simulador sin ningún valor).
 
+## Probarlo con Meta de verdad (gratis, número de prueba)
+
+Los pasos están en [secrets.md](secrets.md): token sin pasarlo por un chat, número de prueba, plantillas y el truco del DNS si tu red bloquea Meta.
+
 ## Límites conocidos
 
 - Solo mensajes de **plantilla** (los de texto libre exigen que el cliente haya escrito en las últimas 24 h) y solo texto en el
