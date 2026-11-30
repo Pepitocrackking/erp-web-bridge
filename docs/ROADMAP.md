@@ -315,6 +315,7 @@ Contexto (ampliado el 2026-11-30 a petición del usuario): además del pulido ya
 - [x] **17.7** `/pedidos` del comprador (historial y estado de sus pedidos) y selector de organización para quien pertenece a varias.
 - [x] **17.8** Accesibilidad y móvil: revisión con Lighthouse (rendimiento, accesibilidad, PWA 100 %) y teclado. Incluye el menú del panel, que recorta «Salir» en pantallas estrechas (hallazgo de la Fase 16).
 - [ ] **17.9** Recorrido manual de un comprador y de un administrador contra la nube (móvil y escritorio), ya con todo lo anterior desplegado: lista de hallazgos en `docs/evidence/phase-17.md` y arreglo de los que no sean cosméticos.
+  _Estado (2026-11-30): la parte automática está hecha y la nube desplegada (ver `docs/evidence/phase-17.md`); falta el recorrido en un teléfono real por el usuario._
 
 ### Gate 17
 - [ ] Un comprador nuevo completa solicitud de acceso, aprobación, pedido y consulta de su historial sin ayuda, en un teléfono.

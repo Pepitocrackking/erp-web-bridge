@@ -17,7 +17,7 @@ export const notify = {
 export function Toaster() {
   return (
     <SonnerToaster
-      position="top-center"
+      position="bottom-center"
       richColors
       closeButton
       duration={4000}

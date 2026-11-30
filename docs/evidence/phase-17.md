@@ -56,3 +56,59 @@ La primera pasada dio 94 en el catálogo con dos fallos, ya corregidos (ahora 10
   `orders-to-chrystal`, que necesitan los sandboxes de Docker y no se tocaron.
 - Un fallo intermitente observado una vez en `cart.spec.ts` («un pedido que supera el límite de crédito»)
   pasó 15 de 15 en repetición; es la carrera ya conocida de esa suite.
+
+## 17.9: recorrido contra la nube
+
+Web desplegada el 2026-11-30 en https://erp-web-bridge-web.vercel.app (la API no cambió en la
+Fase 17). Organización de pruebas `pruebas`.
+
+### Lo automático (hecho)
+
+- `node scripts/run-with-secrets.mjs -- node scripts/smoke-deployed.mjs`: **TODO OK** (16 pasos).
+- `apps/web/e2e-deployed/` en un Pixel 7 emulado: 14 pruebas en verde, entre ellas
+  - **`journey.spec.ts`: un comprador NUEVO** crea su cuenta, ve el aviso de que aún no tiene acceso, pide
+    acceso (un error del servidor no le borra lo escrito), el administrador lo aprueba desde el panel,
+    el comprador ve el catálogo, cambia la cantidad y ve el precio al instante, agrega (aviso
+    emergente), confirma el pedido y lo encuentra en «Mis pedidos» con el mismo total y el estado
+    «Recibido». Limpia después al usuario, su solicitud, su pertenencia y el pedido (se comprobó que no
+    queda nada).
+  - `phase17.spec.ts`: credenciales incorrectas (mismo mensaje para un correo inexistente, foco en la
+    contraseña), precio en vivo, «Mis pedidos», cierre por inactividad con reloj simulado (aviso a los 4:30
+    y cierre a los 5:00), cierre en el servidor con la cookie de actividad vencida, y «Vaciar carrito»
+    con el diálogo de la app.
+  - `no-secrets-in-bundle.spec.ts`: ningún secreto llega al navegador.
+- Las mismas pruebas de la Fase 17 en escritorio (`--project=escritorio`): 6 de 6.
+- Lighthouse 11 sobre la web desplegada: `/login` y `/registro` con accesibilidad 100 y PWA 100.
+
+### Hallazgos de la revisión visual (capturas de la nube)
+
+| Hallazgo | Gravedad | Estado |
+| --- | --- | --- |
+| El aviso «Pedido recibido» (arriba al centro) tapaba los botones de la cabecera de «Mis pedidos» unos segundos | No cosmético (estorbaba para navegar) | Corregido: los avisos salen abajo al centro |
+| El carrito muestra «Calculando precios…» con la tabla vacía hasta que llega la cotización | Cosmético | Sin cambios (ya existía; dura una fracción de segundo) |
+
+### Lo que falta: recorrido en un teléfono REAL (lo hace el usuario)
+
+El criterio del Gate 17 pide que un comprador nuevo lo complete «sin ayuda, en un teléfono». La
+prueba de arriba lo hace en un teléfono emulado, pero solo una persona con su teléfono confirma lo
+que un emulador no ve (teclado del teléfono, toques, tamaños, velocidad real, instalar la PWA).
+
+Guía (10 minutos):
+
+1. En el teléfono abre `https://erp-web-bridge-web.vercel.app/registro?empresa=pruebas` y crea una
+   cuenta con **un correo cualquiera** (en la nube de pruebas se confirma solo) y una contraseña de 8 o más
+   caracteres.
+2. En «Acceso al catálogo» el código de la empresa ya viene escrito. Pon el RIF **`J-30000001-1`**
+   (cliente `C00001`, con crédito disponible) y pulsa «Solicitar acceso». Debe decir «Pendiente de aprobación».
+3. En el ordenador (o en otra pestaña) entra como administrador a `/admin/solicitudes` y pulsa
+   «Aprobar» en esa solicitud.
+4. En el teléfono recarga: debe abrirse el catálogo. Cambia la cantidad de un producto y mira que el
+   precio y el total cambian ahí mismo. Agrega uno, ve al carrito, escribe una nota que empiece con
+   «PRUEBA TELÉFONO» y confirma. Debe salir «Pedido recibido».
+5. Pulsa «Ver mis pedidos»: el pedido debe estar arriba, con su total en USD y Bs y el estado
+   «Recibido».
+6. Aparte: escribe una contraseña equivocada en `/login` (debe salir «Correo o contraseña incorrectos.»
+   y el cursor volver a la contraseña) y deja el teléfono quieto 5 minutos con la web abierta (a los
+   4:30 debe aparecer «¿Sigues ahí?» y al llegar a 5:00 volver al login con el aviso).
+7. Anota cualquier cosa rara (aunque sea pequeña) y el correo que usaste: yo borro después ese
+   usuario y su pedido de prueba.

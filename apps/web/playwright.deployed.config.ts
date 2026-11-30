@@ -21,5 +21,9 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "telefono", use: { ...devices["Pixel 7"] } }],
+  projects: [
+    { name: "telefono", use: { ...devices["Pixel 7"] } },
+    // Escritorio: `--project=escritorio` (el recorrido de la Fase 17 y la prueba de la Fase 17 en pantalla grande).
+    { name: "escritorio", use: { ...devices["Desktop Chrome"] }, grep: /Fase 17|recorrido/ },
+  ],
 });
