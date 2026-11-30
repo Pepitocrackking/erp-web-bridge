@@ -3,11 +3,11 @@
 Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo lee `retomar`. Se importa desde `CLAUDE.md`, así que se carga solo tras un `/clear`.
 
 ## Posición
-- **Fase actual:** **Fase 14: Notificaciones por WhatsApp** cerrada (Gate en verde, 2026-11-29; rama `phase-14/whatsapp`, PR y merge en curso). Siguiente: **Fase 15: Validación del SaintAdapter** (`phase-15/saint-validation`), la última del backlog v1. Fase 13 cerrada y fusionada (PR #14, CI en verde). El usuario pidió hacer **todo el backlog v1** (fases 9 a 15 del ROADMAP).
-- **Última tarea completada:** 14.4 (panel `/admin/notificaciones`, página del comprador `/cuenta/notificaciones`, teléfono y consentimiento al pedir acceso, E2E `e2e/whatsapp.spec.ts` con 10 pruebas, `docs/whatsapp.md`). Antes, 14.3 (destinatarios con consentimiento, cola con reintentos y caducidad), 14.2 (eventos por triggers, `NotificationsService`) y 14.1 (puerto `Notifier`, proveedor WhatsApp Cloud API, simulador local).
-- **Estado:** Fase 14 completa y verificada; falta solo fusionar su PR y arrancar la Fase 15 sin preguntar. **El usuario autorizó (2026-11-29) a no preguntar nunca y usar siempre la opción recomendada, y a pasar solo a la fase siguiente al cerrar cada una (hasta la 15).**
-- **Decisiones de la Fase 14 (2026-11-29, ya resueltas):** (1) Credenciales de WhatsApp globales de la plataforma, solo por entorno (`WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`); nunca en el repo ni en la base. (2) Avisos apagados por defecto por organización; al encenderlos no se envía lo anterior. (3) Consentimiento = fila en `notification_recipients` (`consent_at`, sin `revoked_at`); sin fila no hay mensaje; se re-comprueba al enviar. (4) Eventos por triggers de base de datos (`web_orders`, `customer_access_requests`) y detección del agente sin conexión en la API: así se cubre también la aprobación de accesos, que va por PostgREST. (5) Solo mensajes de plantilla; el comprador no recibe detalles internos de un rechazo. (6) El nombre de plantilla admite hasta 255 caracteres (límite de las expresiones regulares de PostgreSQL).
-- **Trampas de la Fase 14:** una API ya corriendo en el 3001 sin las variables `WHATSAPP_*` hace fallar el E2E (Playwright la reutiliza): pararla antes. `e2e/whatsapp.spec.ts` es `describe.serial`: no se puede correr una prueba suelta con `-g`. `scripts/whatsapp-sim.mjs` duplica el texto de las plantillas de `shared-types` (una prueba de `shared-types` lo comprueba). Next añade su propio `role="alert"`: filtrar por texto. El formulario de `/acceso` se vacía tras un error del servidor (pendiente). En las pruebas, `updated_at` de la cola lo pisa un trigger: usar `session_replication_role = replica` para fijarlo.
+- **Fase actual:** **Fase 15: Validación del SaintAdapter** cerrada (Gate en verde, 2026-11-30; rama `phase-15/saint-validation`, PR y merge en curso). **Es la última fase del backlog v1: el ROADMAP queda completo (fases 0 a 15).** Fase 14 cerrada y fusionada (PR #15, CI en verde).
+- **Última tarea completada:** 15.3 (`docs/saint-validation.md` y `docs/saint-pilot.md`: checklist, permisos mínimos del login, plan de reversión, evidencia a traer). Antes, 15.2 (variantes de mapeo con `extends:` y `erp-agent dry-run`) y 15.1 (`erp-agent validate`, informe de esquema de solo lectura).
+- **Estado:** backlog v1 completo. **Lo único pendiente de verdad es lo que exige un cliente real:** (1) validar `mapping.saint.yaml` y el SaintAdapter contra una base Saint real (piloto: `docs/saint-pilot.md`; el informe de `erp-agent validate` es la evidencia); (2) validar el ChrystalAdapter contra un Chrystal real (`docs/chrystal.md`); (3) probar el despliegue en una nube real. Ver «Siguiente acción».
+- **Decisiones de la Fase 15 (2026-11-30, ya resueltas):** (1) La herramienta vive en el propio ejecutable (`erp-agent validate` y `erp-agent dry-run`), no en un binario aparte. (2) Las correcciones se entregan como una **variante** que extiende al mapeo (`extends:`), nunca reescribiendo el mapeo del usuario; umbral de confianza 70 %. (3) Una columna opcional inexistente es un **error** (la lectura falla), con la salida de desactivarla con `column: ""`. (4) El informe enmascara a los clientes; el `dry-run` muestra datos reales y lo avisa. (5) No hay variantes de versiones reales de Saint: solo la del sandbox alterado.
+- **Trampas de la Fase 15:** `SAINT_ALT` (`bash scripts/saint-sandbox.sh alt`, `alt-drop`) es una base alterada aparte: las pruebas de esquema alterado se omiten si no existe. Un nombre de columna distinto en la serie (`Precio1`/`Precio2`) no se sugiere como renombre. El SQL inline dentro de `bash -c '...'` pierde las comillas: usar un archivo `.sql` (`sql_file`). El código Go del paquete `saint` ya tiene un helper `scalar` en las pruebas: los de la herramienta se llaman `qScalar` y `qCount`.
 
 ## Decisiones de la v1 (2026-11-27, ya resueltas, no volver a preguntar)
 - **Orden:** 9 tasa BCV, 10 precios escalonados, 11 autoactualización del agente, 12 OdooAdapter, 13 ChrystalAdapter, 14 WhatsApp, 15 validación de Saint (de menor a mayor riesgo).
@@ -105,7 +105,7 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
   - **Cifras:** Go 19 paquetes con `-race` (Chrystal: 6 unitarias + 5 contra el sandbox), Playwright 76 (+6 saltadas); TypeScript sin cambios (shared-types 132, web 123, API 302, RLS 68, scripts 16).
   - Backlog que quedó fuera: validar con una base real (pasos en `docs/chrystal.md`); otros dialectos SQL; existencias por almacén.
 
-- **Fase 14** (PR de `phase-14/whatsapp`, 2026-11-29): notificaciones por WhatsApp. Evidencia en `docs/evidence/phase-14.md`; guía en `docs/whatsapp.md`.
+- **Fase 14** (PR #15, fusionado el 2026-11-29, CI en verde): notificaciones por WhatsApp. Evidencia en `docs/evidence/phase-14.md`; guía en `docs/whatsapp.md`.
   - **Datos:** migración `20261129000200_notifications.sql` (`notification_settings`, `notification_templates`, `notification_recipients`, `notification_events`, `notification_outbox`, `retry_notification`, triggers `private.emit_order_notification` y `private.emit_access_notification`, `organizations.agent_offline_wa_notified_at`, teléfono y consentimiento en `customer_access_requests` y en `request_customer_access`).
   - **API:** `apps/api/src/notifications/` (`notifier.ts` puerto, `whatsapp-cloud.notifier.ts`, `notifications.service.ts`, `notifications.controller.ts` con `GET /v1/orgs/:orgId/notifications/status`); config `WHATSAPP_*`.
   - **Compartido:** `packages/shared-types/src/notifications.ts` (7 plantillas, 5 eventos, teléfonos E.164, saneo de parámetros).
@@ -114,9 +114,21 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
   - **Cifras:** shared-types 162, web 129, API 343, RLS 88, scripts 20, Go 19 paquetes con `-race`, Playwright 86 (+6 saltadas).
   - Backlog que quedó fuera: estados de entrega y respuestas de WhatsApp; mensajes de texto libre; token por organización; aviso de «agente de nuevo en línea»; conservar lo escrito en `/acceso` tras un error.
 
+- **Fase 15** (PR de `phase-15/saint-validation`, 2026-11-30): herramienta de validación del SaintAdapter y guía de piloto. Evidencia en `docs/evidence/phase-15.md`; guías en `docs/saint-validation.md` y `docs/saint-pilot.md`. ⚠ **La validación contra un Saint real sigue pendiente de un cliente piloto: se documenta, no se simula.**
+  - **Agente:** `erp-agent validate -config agent.yaml [-out informe.md] [-json] [-suggest variante.yaml] [-samples n]` (solo lee; código de salida 0 apto, 1 no apto, 2 no se pudo ejecutar) y `erp-agent dry-run -config agent.yaml` (lee y arma lotes sin enviar, sin escribir y sin tocar `agent.db`; muestra las sentencias del pedido de ejemplo vía `erp.OrderPlanner`). Código en `cmd/erp-agent/validate.go` e `internal/erp/saint/{schema,validate,inspect,report,variants}.go`.
+  - **Variantes de mapeo:** `extends: ruta.yaml` en un mapeo (fusión en profundidad, hasta 4 niveles, ciclos rechazados); `LoadMapping` las resuelve y `ParseMapping` las rechaza.
+  - **Sandbox alterado:** `bash scripts/saint-sandbox.sh|ps1 alt|alt-drop` (base `SAINT_ALT` con `Precio1`→`PrecioDetal`, `LimiteCred`→`LimiteCredito`, tabla `SAINSTA`→`SAINSTANCIA` y `CodInst` eliminada), `infra/saint-sandbox/tools/alt-schema.sql` y `alt-drop.sql`, variante `infra/saint-sandbox/variants/mapping.saint.alt.yaml`.
+  - **Cifras:** shared-types 162, web 129, API 343, RLS 88, scripts 20, Go 19 paquetes con `-race` (saint: 17 unitarias nuevas + 5 de integración; CLI: 5), Playwright 86 (+6 saltadas).
+  - Backlog que quedó fuera: ejecutar el piloto; variantes de versiones reales de Saint; validar Odoo y Chrystal con una herramienta equivalente.
+
 
 ## Siguiente acción
-El proyecto base está completo y el backlog v1 avanza por fases (9 a 14 hechas). **Siguiente: Fase 15 (validación de Saint)**, la última, con su rama `phase-N/<slug>`, `next-task` por tarea y `phase-gate` al cerrar, sin preguntar (decisiones de la v1 en la sección de arriba).
+**El backlog v1 del ROADMAP está completo (fases 0 a 15).** Lo que queda ya no es código sino **validación con el mundo real**, y necesita a alguien de fuera:
+1. **Piloto con un Saint real** (el más importante): seguir `docs/saint-pilot.md`; el informe de `erp-agent validate` es la evidencia. Sin esto, `mapping.saint.yaml` sigue siendo de mejor esfuerzo.
+2. **Validar el ChrystalAdapter** contra un Chrystal real (`docs/chrystal.md`, pasos al final).
+3. **Probar el despliegue en una nube real** (`docs/deploy.md`): falta un proyecto de Supabase y credenciales, y comprobar el certificado SSL del pooler.
+4. Pendientes menores anotados en cada fase (`Backlog que quedó fuera`): CSP con nonces, rate limiting compartido entre instancias, cifrar `agent.yaml` con DPAPI, estados de entrega de WhatsApp, varias claves públicas del agente.
+Cada trabajo nuevo sigue el mismo flujo: rama `phase-N/<slug>`, `next-task` por tarea y `phase-gate` al cerrar.
 
 **Pendientes honestos que dejó la Fase 8** (detalle en `docs/security.md` y `docs/deploy.md`): nada se desplegó en una nube real (falta comprobar el certificado SSL del pooler de Supabase); CSP completa con nonces; rate limiting compartido entre instancias; rol de base de datos dedicado para la ingesta (hoy `postgres`); cifrar `agent.yaml` con DPAPI.
 
@@ -200,4 +212,4 @@ El proyecto base está completo y el backlog v1 avanza por fases (9 a 14 hechas)
 - Validar el flujo de trabajo: `bash scripts/validate-workflow.sh`.
 
 ## Última actualización
-2026-11-29. Fase 14 cerrada (avisos por WhatsApp). Siguiente: Fase 15 (validación de Saint).
+2026-11-30. Fase 15 cerrada: backlog v1 completo (fases 0 a 15). Pendiente: validar con un Saint real, un Chrystal real y una nube real.

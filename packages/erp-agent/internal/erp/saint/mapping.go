@@ -7,7 +7,6 @@ package saint
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 
 	"gopkg.in/yaml.v3"
@@ -44,6 +43,8 @@ type Entity struct {
 
 // Mapping es el contenido (relevante para el agente) del archivo de mapeo.
 type Mapping struct {
+	// Extends solo lo usa LoadMapping (variantes); ParseMapping lo rechaza porque no sabe de dónde cargar el padre.
+	Extends  string `yaml:"extends"`
 	Version  int    `yaml:"version"`
 	ERP      string `yaml:"erp"`
 	Product  Entity `yaml:"product"`
@@ -60,11 +61,12 @@ var (
 	customerFields = []string{"customer_code", "business_name", "tax_id", "credit_limit_usd", "current_debt_usd", "active"}
 )
 
-// LoadMapping lee y valida un archivo de mapeo.
+// LoadMapping lee y valida un archivo de mapeo. Si el archivo declara `extends: otro.yaml` (una VARIANTE), parte de
+// ese archivo y le aplica encima solo lo que la variante cambia (ver variants.go).
 func LoadMapping(path string) (*Mapping, error) {
-	b, err := os.ReadFile(path)
+	b, err := resolveVariant(path, 0)
 	if err != nil {
-		return nil, fmt.Errorf("saint: leyendo el mapeo: %w", err)
+		return nil, err
 	}
 	return ParseMapping(b)
 }
@@ -74,6 +76,9 @@ func ParseMapping(data []byte) (*Mapping, error) {
 	var m Mapping
 	if err := yaml.Unmarshal(data, &m); err != nil {
 		return nil, fmt.Errorf("saint: mapeo inválido: %w", err)
+	}
+	if m.Extends != "" {
+		return nil, fmt.Errorf("saint: el mapeo usa extends (%q): cárgalo con LoadMapping desde un archivo", m.Extends)
 	}
 	if m.ERP != "saint" {
 		return nil, fmt.Errorf("saint: el mapeo es para erp=%q, se esperaba \"saint\"", m.ERP)
@@ -90,6 +95,15 @@ func ParseMapping(data []byte) (*Mapping, error) {
 		}
 	}
 	return &m, nil
+}
+
+func isOptional(name string, optional []string) bool {
+	for _, o := range optional {
+		if o == name {
+			return true
+		}
+	}
+	return false
 }
 
 func (e Entity) validate(name string, required, optional []string) error {
@@ -109,6 +123,9 @@ func (e Entity) validate(name string, required, optional []string) error {
 	for fname, f := range e.Fields {
 		if !known[fname] {
 			continue // campos extra del mapeo (cost_usd...) que el agente no usa
+		}
+		if f.Column == "" && isOptional(fname, optional) {
+			continue // campo opcional desactivado (p. ej. una variante sin categoría)
 		}
 		if !identRe.MatchString(f.Column) {
 			return fmt.Errorf("saint: %s.fields.%s.column inválida: %q", name, fname, f.Column)

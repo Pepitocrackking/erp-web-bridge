@@ -1,8 +1,8 @@
 # Control del sandbox de Saint (SQL Server en Docker). Variante PowerShell de saint-sandbox.sh. (Solo ASCII: PowerShell 5.1 lee mal UTF-8 sin BOM.)
-# Uso: powershell -File scripts\saint-sandbox.ps1 {up|reset|mutate|checksum|down}
+# Uso: powershell -File scripts\saint-sandbox.ps1 {up|reset|mutate|checksum|alt|alt-drop|down}
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('up', 'reset', 'mutate', 'checksum', 'down')]
+    [ValidateSet('up', 'reset', 'mutate', 'checksum', 'alt', 'alt-drop', 'down')]
     [string]$Command = ''
 )
 
@@ -60,9 +60,25 @@ switch ($Command) {
         Wait-SaintReady
         Invoke-SqlFile (Join-Path $Tools 'checksum.sql')
     }
+    'alt' {
+        Wait-SaintReady
+        $init = Join-Path $Root 'infra\saint-sandbox\init'
+        foreach ($f in '01-schema', '02-seed', '03-fiscal', '04-agent-login') {
+            $tmp = Join-Path $env:TEMP "saint-alt-$f.sql"
+            (Get-Content -Raw -Encoding UTF8 (Join-Path $init "$f.sql")) -replace 'SAINT_DEMO', 'SAINT_ALT' | Set-Content -Encoding UTF8 $tmp
+            Invoke-SqlFile $tmp
+        }
+        Invoke-SqlFile (Join-Path $Tools 'alt-schema.sql')
+        Write-Host 'SAINT_ALT lista (esquema alterado). Validala con: erp-agent validate'
+    }
+    'alt-drop' {
+        Wait-SaintReady
+        Invoke-SqlFile (Join-Path $Tools 'alt-drop.sql')
+        Write-Host 'SAINT_ALT borrada'
+    }
     'down' { Invoke-Native docker @('compose', 'down') }
     default {
-        Write-Error 'Uso: saint-sandbox.ps1 {up|reset|mutate|checksum|down}'
+        Write-Error 'Uso: saint-sandbox.ps1 {up|reset|mutate|checksum|alt|alt-drop|down}'
         exit 2
     }
 }

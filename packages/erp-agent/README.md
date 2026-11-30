@@ -87,6 +87,17 @@ CHRYSTAL_AGENT_TEST_DSN='postgres://erp_agent:agent_demo_2026@localhost:15432/ch
 
 ⚠ El adaptador de Chrystal **no está validado** contra un Chrystal real: [`docs/chrystal.md`](../../docs/chrystal.md).
 
+## Validar el mapeo y probar en seco (antes de un piloto)
+
+```
+erp-agent validate -config agent.yaml -out informe.md -suggest variante.yaml   # compara el mapeo con la base real (solo lee)
+erp-agent dry-run  -config agent.yaml                                          # lee y arma los lotes sin enviar ni escribir nada
+```
+
+`validate` revisa tablas, columnas, tipos, datos, el índice único del id web, la secuencia y los permisos del login, y propone correcciones como una
+**variante** del mapeo (`extends:`). **La validación contra un Saint real sigue pendiente de un cliente piloto**: ver [`docs/saint-validation.md`](../../docs/saint-validation.md)
+y la guía [`docs/saint-pilot.md`](../../docs/saint-pilot.md). Para probar la herramienta con el sandbox alterado: `bash scripts/saint-sandbox.sh alt`.
+
 ## Seguridad contable de los pedidos
 
 El agente **solo escribe borradores** y lo garantiza en tres capas (detalle en `docs/saint-sandbox.md`): una lista blanca en el código (solo `SELECT` e `INSERT` en las dos tablas del borrador), un login SQL dedicado sin permisos sobre lo fiscal y pruebas automáticas que comparan la huella de las tablas fiscales. **Conecta siempre con un login restringido, nunca con `sa`:** al arrancar el agente le pregunta a SQL Server qué puede escribir su login y, si puede escribir fuera de los borradores, se niega a procesar pedidos (el motivo llega al heartbeat y al panel) hasta que se corrija. La sincronización de productos y clientes sigue funcionando.

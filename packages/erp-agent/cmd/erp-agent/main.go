@@ -9,6 +9,8 @@
 //	erp-agent -version
 //	erp-agent -selftest -config agent.yaml # carga la configuración y confirma que este ejecutable arranca
 //	erp-agent service install -config agent.yaml   # servicio de Windows (ver "erp-agent service")
+//	erp-agent validate -config agent.yaml           # valida el mapeo de Saint contra la base real (solo lee)
+//	erp-agent dry-run -config agent.yaml            # prueba en seco: lee y arma lotes sin enviar ni escribir nada
 //
 // Cuando lo arranca el Service Control Manager de Windows, el mismo ejecutable
 // detecta que es un servicio y corre sin consola, con el log en archivo.
@@ -33,8 +35,15 @@ import (
 func main() { os.Exit(run()) }
 
 func run() int {
-	if len(os.Args) > 1 && os.Args[1] == "service" {
-		return serviceCmd(os.Args[2:], os.Getenv, os.Stdout, os.Stderr)
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "service":
+			return serviceCmd(os.Args[2:], os.Getenv, os.Stdout, os.Stderr)
+		case "validate":
+			return validateCmd(os.Args[2:], os.Stdout, os.Stderr)
+		case "dry-run":
+			return dryRunCmd(os.Args[2:], os.Stdout, os.Stderr)
+		}
 	}
 
 	var (

@@ -264,3 +264,36 @@ func truncate(s string, n int) string {
 	}
 	return string(r[:n])
 }
+
+var _ erp.OrderPlanner = (*Adapter)(nil)
+
+// PlanOrderDraft implementa erp.OrderPlanner: las sentencias que CreateOrderDraft ejecutaría para el pedido, con sus
+// parámetros a la vista, sin ejecutar ninguna. Cada una se pasa por la misma lista blanca que usa la escritura real.
+func (a *Adapter) PlanOrderDraft(o erp.OrderDraft) ([]string, error) {
+	if a.mapping.OrderDraft == nil {
+		return nil, errors.New("saint: el mapeo no define order_draft: no se escribirían pedidos")
+	}
+	if len(o.Lines) == 0 {
+		return nil, errors.New("saint: el pedido de ejemplo no tiene renglones")
+	}
+	m := a.mapping
+	allowed := m.OrderDraft.WriteTables()
+	var out []string
+	add := func(sql, params string) error {
+		if err := checkStatement(allowed, sql); err != nil {
+			return err
+		}
+		out = append(out, sql+"\n    -- "+params)
+		return nil
+	}
+	hdr := m.insertHeaderArgs(o)
+	if err := add(m.insertHeaderSQL(o.Notes != ""), fmt.Sprintf("parámetros: %v", hdr)); err != nil {
+		return nil, err
+	}
+	for i, l := range o.Lines {
+		if err := add(m.insertItemSQL(), fmt.Sprintf("parámetros: <número del borrador>, %d, %q, %g, %g, %.2f", i+1, l.SKU, float64(l.Quantity), l.UnitPriceUSD, round2(float64(l.Quantity)*l.UnitPriceUSD))); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
