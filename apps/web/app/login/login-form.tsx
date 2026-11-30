@@ -1,5 +1,6 @@
 "use client";
 
+import { Button, LoginIcon } from "../../components/ui";
 import { useActionState } from "react";
 import { signIn, type LoginState } from "./actions";
 
@@ -34,13 +35,9 @@ export function LoginForm() {
           {state.error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded bg-emerald-700 px-4 py-2 font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
-      >
+      <Button type="submit" loading={pending} icon={<LoginIcon className="size-4" />}>
         {pending ? "Entrando…" : "Entrar"}
-      </button>
+      </Button>
     </form>
   );
 }

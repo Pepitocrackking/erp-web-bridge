@@ -44,7 +44,7 @@ export default async function RequestsPage({
           <Link href="/catalogo" className="underline">
             Ir al catálogo
           </Link>
-          <SignOutButton className="underline" />
+          <SignOutButton />
         </div>
       </header>
 

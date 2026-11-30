@@ -1,5 +1,6 @@
 "use client";
 
+import { Button, UserIcon } from "../../components/ui";
 import { useActionState } from "react";
 import type { FormState } from "../../lib/form-state";
 import { register } from "./actions";
@@ -37,13 +38,9 @@ export function RegisterForm({ empresa }: { empresa: string }) {
           {state.info}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded bg-emerald-700 px-4 py-2 font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
-      >
+      <Button type="submit" loading={pending} icon={<UserIcon className="size-4" />}>
         {pending ? "Creando cuenta…" : "Crear cuenta"}
-      </button>
+      </Button>
     </form>
   );
 }

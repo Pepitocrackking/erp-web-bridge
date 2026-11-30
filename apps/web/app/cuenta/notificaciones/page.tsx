@@ -47,7 +47,7 @@ export default async function MyNotificationsPage({
           <Link href="/catalogo" className="underline">
             Catálogo
           </Link>
-          <SignOutButton className="underline" />
+          <SignOutButton />
         </div>
       </header>
 

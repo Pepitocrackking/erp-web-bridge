@@ -29,7 +29,7 @@ export default async function CartPage() {
           <Link href="/catalogo" className="underline">
             Catálogo
           </Link>
-          <SignOutButton className="underline" />
+          <SignOutButton />
         </div>
       </header>
       <CartView userId={user.id} orgName={membership.orgName} />

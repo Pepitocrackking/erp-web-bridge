@@ -3,6 +3,7 @@
 import { formatBs, formatUsd } from "@erp-web-bridge/shared-types";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { BuyIcon, Button, ButtonLink, CartIcon, DeleteIcon } from "../../components/ui";
 import { tierNotes, type Quote } from "../../lib/quote";
 import type { OrderFailure } from "../../lib/orders";
 import { useCart } from "../../lib/use-cart";
@@ -60,9 +61,14 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
           Referencia: <span data-testid="placed-id">{placed.id.slice(0, 8)}</span>. {orgName} lo
           recibirá como borrador en su sistema para aprobarlo.
         </p>
-        <Link href="/catalogo" className="mt-4 inline-block underline">
+        <ButtonLink
+          href="/catalogo"
+          variant="secondary"
+          className="mt-4"
+          icon={<CartIcon className="size-4" />}
+        >
           Seguir comprando
-        </Link>
+        </ButtonLink>
       </section>
     );
   }
@@ -109,9 +115,14 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
             {quote.unavailableSkus.map((sku) => (
               <li key={sku}>
                 {sku}{" "}
-                <button className="underline" onClick={() => cart.remove(sku)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => cart.remove(sku)}
+                  icon={<DeleteIcon className="size-4" />}
+                >
                   Quitar
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -193,13 +204,15 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
                 <span className="text-xs text-slate-600">{formatBs(line.lineBs)}</span>
               </td>
               <td className="pl-2 text-right">
-                <button
+                <Button
+                  variant="ghostDanger"
+                  size="sm"
                   onClick={() => cart.remove(line.sku)}
                   aria-label={`Quitar ${line.name}`}
-                  className="text-red-700 underline"
+                  icon={<DeleteIcon className="size-4" />}
                 >
                   Quitar
-                </button>
+                </Button>
               </td>
             </tr>
           ))}
@@ -270,19 +283,26 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
       )}
 
       <div className="flex flex-wrap items-center gap-4">
-        <button
+        <Button
+          variant="buy"
           onClick={submit}
-          disabled={blocked || sending}
-          className="rounded bg-emerald-700 px-5 py-2 font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+          disabled={blocked}
+          loading={sending}
+          icon={<BuyIcon className="size-4" />}
         >
           {sending ? "Enviando…" : "Confirmar pedido"}
-        </button>
-        <button onClick={() => cart.clear()} className="text-sm underline">
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => cart.clear()}
+          icon={<DeleteIcon className="size-4" />}
+        >
           Vaciar carrito
-        </button>
-        <Link href="/catalogo" className="text-sm underline">
+        </Button>
+        <ButtonLink href="/catalogo" size="sm">
           Seguir comprando
-        </Link>
+        </ButtonLink>
       </div>
     </div>
   );

@@ -1,13 +1,18 @@
 "use client";
 
-import Link from "next/link";
+import { ButtonLink, CartIcon } from "../../components/ui";
 import { useCart } from "../../lib/use-cart";
 
 export function CartLink({ userId }: { userId: string }) {
   const { items } = useCart(userId);
   return (
-    <Link href="/carrito" className="underline">
+    <ButtonLink
+      href="/carrito"
+      variant="secondary"
+      size="sm"
+      icon={<CartIcon className="size-4" />}
+    >
       Carrito <span data-testid="cart-count">({items.length})</span>
-    </Link>
+    </ButtonLink>
   );
 }

@@ -36,7 +36,7 @@ export default async function AccessPage({
           <h1 className="text-2xl font-bold">Acceso al catálogo</h1>
           <p className="text-sm text-slate-600">Sesión: {user.email}</p>
         </div>
-        <SignOutButton className="text-sm underline" />
+        <SignOutButton />
       </header>
 
       {requests.length > 0 && (

@@ -12,6 +12,7 @@ import { createClient } from "../../lib/supabase/server";
 import { CartLink } from "./cart-link";
 import { CatalogLive } from "./catalog-live";
 import { ProductCard } from "./product-card";
+import { ButtonLink, Button, SearchIcon, UserIcon } from "../../components/ui";
 import { SignOutButton } from "../sign-out-button";
 
 export const metadata = { title: "Catálogo · ERP Web Bridge" };
@@ -57,24 +58,24 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
             Tasa del día: {formatBs(membership.rateBs)} por USD
           </p>
         </div>
-        <div className="flex items-center gap-4 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
           {membership.role === "customer" && <CartLink userId={user.id} />}
           {membership.role === "customer" && (
-            <Link href="/cuenta/notificaciones" className="underline">
+            <ButtonLink href="/cuenta/notificaciones" size="sm">
               Avisos por WhatsApp
-            </Link>
+            </ButtonLink>
           )}
           {membership.role !== "customer" && (
-            <Link href="/admin" className="underline">
+            <ButtonLink href="/admin" size="sm" icon={<UserIcon className="size-4" />}>
               Panel
-            </Link>
+            </ButtonLink>
           )}
           {(membership.role === "owner" || membership.role === "admin") && (
-            <Link href="/admin/solicitudes" className="underline">
+            <ButtonLink href="/admin/solicitudes" size="sm">
               Solicitudes de acceso
-            </Link>
+            </ButtonLink>
           )}
-          <SignOutButton className="underline" />
+          <SignOutButton />
         </div>
       </header>
 
@@ -88,9 +89,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
           className="min-w-0 flex-1 rounded border border-slate-300 px-3 py-2"
         />
         {params.category && <input type="hidden" name="category" value={params.category} />}
-        <button className="rounded bg-emerald-700 px-4 py-2 font-medium text-white hover:bg-emerald-800">
+        <Button type="submit" icon={<SearchIcon className="size-4" />}>
           Buscar
-        </button>
+        </Button>
       </form>
 
       <nav aria-label="Categorías" className="mb-6 flex flex-wrap gap-2">

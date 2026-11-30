@@ -1,1 +1,24 @@
 @import "tailwindcss";
+
+/*
+ * Tokens de diseño: el único lugar donde se decide el color de marca y del peligro.
+ * Los componentes de `components/ui` usan `brand-*` y `danger-*`, nunca `emerald-*` ni `red-*`,
+ * así que cambiar la identidad visual es cambiar estas líneas. Ver docs/ui.md.
+ */
+@theme {
+  --color-brand-50: var(--color-emerald-50);
+  --color-brand-100: var(--color-emerald-100);
+  --color-brand-600: var(--color-emerald-600);
+  --color-brand-700: var(--color-emerald-700);
+  --color-brand-800: var(--color-emerald-800);
+  --color-brand-900: var(--color-emerald-900);
+  --color-danger-50: var(--color-red-50);
+  --color-danger-600: var(--color-red-600);
+  --color-danger-700: var(--color-red-700);
+  --color-danger-800: var(--color-red-800);
+  --color-warn-50: var(--color-amber-50);
+  --color-warn-900: var(--color-amber-900);
+  --color-ink: var(--color-slate-900);
+  --color-ink-muted: var(--color-slate-600);
+  --color-line: var(--color-slate-300);
+}

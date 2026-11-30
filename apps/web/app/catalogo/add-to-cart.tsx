@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatBs, formatUsd, type ProductPricing } from "@erp-web-bridge/shared-types";
+import { AddIcon, Button } from "../../components/ui";
 import { liveQuote, parseQuantityInput } from "../../lib/live-price";
 import { useCart } from "../../lib/use-cart";
 
@@ -51,14 +52,15 @@ export function AddToCart({
           disabled={disabled}
           className="w-20 rounded border border-slate-300 px-2 py-1 text-sm"
         />
-        <button
+        <Button
           type="submit"
+          size="sm"
           disabled={disabled || !valid}
           aria-label={`Agregar ${name} al carrito`}
-          className="rounded bg-emerald-700 px-3 py-1 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+          icon={<AddIcon className="size-4" />}
         >
           Agregar
-        </button>
+        </Button>
         <span role="status" className="text-xs text-emerald-800">
           {added ? "Agregado" : ""}
         </span>

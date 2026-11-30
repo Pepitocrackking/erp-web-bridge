@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Button, UserIcon } from "../../components/ui";
 import { isDemoMode } from "../../lib/demo";
 import { signInDemo } from "./actions";
 import { LoginForm } from "./login-form";
@@ -34,9 +35,14 @@ export default async function LoginPage({
             ¿Solo quieres ver cómo funciona? Entra sin registrarte a un panel de ejemplo.
           </p>
           <form action={signInDemo}>
-            <button className="w-full rounded border border-emerald-700 px-4 py-2 font-medium text-emerald-800 hover:bg-emerald-50">
+            <Button
+              type="submit"
+              variant="secondary"
+              fullWidth
+              icon={<UserIcon className="size-4" />}
+            >
               Entrar como Administrador Demo
-            </button>
+            </Button>
           </form>
           {demoFailed && (
             <p role="alert" className="mt-3 text-sm text-red-700">
