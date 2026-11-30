@@ -131,7 +131,14 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
 
 
 ## Siguiente acción
-**Fase 16 cerrada (PR de `phase-16/vercel-deploy`).** Siguiente: Fase 17 «Pulido de la web y prueba de usuario» (rama `phase-17/web-polish`, tarea 17.1). Hallazgo ya conocido para 17.4: el menú del panel recorta «Salir» en pantallas estrechas.
+**Fase 16 cerrada (PR #22, fusionado el 2026-11-30, CI en verde).** Rama actual: `phase-17/web-polish` (sin push todavía). **Siguiente: 17.1** y el resto de la Fase 17 (bloque «Fase 17» de `docs/ROADMAP.md`).
+
+**Relevo para la Fase 17:**
+- **Todas las dudas van al inicio de la fase** (una sola tanda con AskUserQuestion). Candidatas: para 17.2, ¿quién hace el recorrido manual con un comprador nuevo (el usuario, desde su teléfono) y qué correo usará (Supabase tiene `mailer_autoconfirm=true`)?; para 17.3, ¿`/pedidos` muestra solo los pedidos del comprador (RLS ya lo permite por `web_orders`) y con qué columnas?; ¿el selector de organización va en la cabecera?
+- **17.1** (`/acceso` conserva lo escrito tras un error): el formulario es `apps/web/app/acceso/access-form.tsx` con `useActionState(requestAccess, initial)`; la acción está en `apps/web/app/acceso/actions.ts`. React 19 vacía el formulario tras una acción: hay que devolver los valores enviados en el estado (`fields`) y usarlos como `defaultValue`, o controlar los campos. Probar con una prueba de componente (jest, `apps/web/test`) y un E2E de error del servidor.
+- **17.4 hallazgo conocido:** en `apps/web/app/admin/dashboard.tsx` (≈línea 212) la `<nav aria-label="Navegación del panel" className="flex items-center gap-4 text-sm">` no envuelve en pantallas estrechas y recorta «Salir»; usar `flex-wrap`. El indicador «Conectando…» de Realtime tarda unos segundos.
+- **Probar contra la nube:** `apps/web/playwright.deployed.config.ts` + `apps/web/e2e-deployed/*.spec.ts` (teléfono Pixel 7 emulado) y `scripts/smoke-deployed.mjs`, ambos con `node scripts/run-with-secrets.mjs -- ...`. Desplegar la web: `node scripts/run-with-secrets.mjs -- node scripts/vercel-deploy.mjs --project erp-web-bridge-web --root apps/web --framework nextjs`. Las pruebas locales (`pnpm e2e`) necesitan `pnpm db:reset` antes.
+- **Estado de la nube de pruebas:** organización `pruebas` con 22 productos (los de `SMOKE-001` y los 20 del agente mock), pedidos de prueba sincronizados y tasa 928,5454 de bcv.org.ve; el comprador de pruebas tiene crédito de $ 1.000.
 
 **Relevo para 16.1:**
 - La API arranca en `apps/api/src/main.ts` con `NestFactory` y `configureApp` (`src/setup.ts`); hay que añadir un handler para Vercel (por ejemplo `api/index.ts` que reutilice el `AppModule` y exporte un handler `(req, res)`) sin romper `node dist/main.js` (Docker y local). Comprobar el tamaño y el arranque en frío, y que `DatabaseService` use un pool pequeño (`max` 1 a 3) contra el pooler 6543 con `NODE_EXTRA_CA_CERTS` y `sslmode=require` (en Vercel el certificado se puede incluir en el repositorio: es público).
