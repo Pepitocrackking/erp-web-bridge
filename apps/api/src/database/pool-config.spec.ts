@@ -34,6 +34,18 @@ describe("buildPoolConfig", () => {
     expect(new URL(cfg.connectionString as string).password).toBe("p%40ss");
   });
 
+  it("una ruta relativa que no existe en el cwd se busca en la raíz del paquete (Vercel: cwd = raíz del monorepo)", () => {
+    const empty = mkdtempSync(join(tmpdir(), "cwd-"));
+    const cfg = buildPoolConfig(
+      loadConfig({
+        DATABASE_URL: URL_WITH_SSL,
+        DATABASE_CA_FILE: "certs/supabase-root-2021-ca.crt",
+      }),
+      empty,
+    );
+    expect(String((cfg.ssl as { ca: string }).ca)).toContain("BEGIN CERTIFICATE");
+  });
+
   it("una CA ausente o que no es PEM detiene el arranque con un mensaje claro", () => {
     const dir = mkdtempSync(join(tmpdir(), "ca-"));
     writeFileSync(join(dir, "mala.crt"), "no soy un certificado");

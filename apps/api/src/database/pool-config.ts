@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import type { PoolConfig } from "pg";
 import type { AppConfig } from "../config";
@@ -14,6 +14,20 @@ import type { AppConfig } from "../config";
  * `pg` deja que `sslmode=` de la cadena de conexión pise el objeto `ssl`, así que con una CA propia
  * se quita ese parámetro de la URL: el cifrado y la verificación los fija el objeto `ssl`.
  */
+/** Raíz del paquete de la API (este archivo vive en `src/database` o en `dist/database`). */
+const PACKAGE_ROOT = resolve(__dirname, "..", "..");
+
+/**
+ * Una ruta relativa se busca primero desde el directorio de trabajo y después desde la raíz del paquete:
+ * en Vercel el directorio de trabajo es la raíz del monorepo (`/var/task`) y los archivos de la API
+ * quedan en `apps/api`.
+ */
+function resolveCaPath(caFile: string, cwd: string): string {
+  if (isAbsolute(caFile)) return caFile;
+  const fromCwd = resolve(cwd, caFile);
+  return existsSync(fromCwd) ? fromCwd : resolve(PACKAGE_ROOT, caFile);
+}
+
 export function buildPoolConfig(
   config: Pick<AppConfig, "databaseUrl" | "database">,
   cwd: string = process.cwd(),
@@ -28,7 +42,7 @@ export function buildPoolConfig(
   const { caFile } = config.database;
   if (!caFile) return base;
 
-  const path = isAbsolute(caFile) ? caFile : resolve(cwd, caFile);
+  const path = resolveCaPath(caFile, cwd);
   let ca: string;
   try {
     ca = readFileSync(path, "utf8");
