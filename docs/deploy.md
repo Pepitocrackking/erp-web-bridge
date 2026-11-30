@@ -1,5 +1,7 @@
 # Despliegue a producción
 
+> **Dos formas de desplegar.** Esta guía es la de **contenedores** (un VPS, Fly.io, Railway, Render, Cloud Run). La de **Vercel + Supabase**, probada de verdad, está en [deploy-vercel.md](deploy-vercel.md): la API corre como función y los temporizadores pasan a `pg_cron`. Para el rate limiting con varias instancias de contenedor, define `RATE_LIMIT_STORE=postgres`.
+
 La web y la API se despliegan como contenedores (`apps/web/Dockerfile` y `apps/api/Dockerfile`) y Supabase (PostgreSQL, Auth y Realtime) es un **proyecto en la nube**. El agente sigue corriendo dentro de la red del comercio y solo necesita llegar a la API por HTTPS.
 
 ```
