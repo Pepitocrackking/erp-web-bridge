@@ -136,8 +136,12 @@ Memoria del proyecto entre sesiones. Lo actualiza la skill `guardar-estado` y lo
   - **Calidad:** Lighthouse 11 en 9 pantallas, accesibilidad 100 y PWA 100 (`scripts/lighthouse-audit.mjs`); `e2e-deployed/` contra la nube en teléfono y escritorio; recorrido del usuario en su teléfono Android real, todo bien.
   - **Cifras:** shared-types 162, web 280, API 371, RLS 94, scripts 33, Go 19 paquetes con `-race`, Playwright 119 (+6 saltadas), nube 16 de 16.
 
+- **Fase 18** (PR de `phase-18/whatsapp-bot`, 2026-12-01): pedir por WhatsApp (bot). Evidencia en `docs/evidence/phase-18.md`; guía en `docs/whatsapp-bot.md`. Detalle por tarea (18.1 a 18.6) en «Posición» arriba. Cifras de cierre: shared-types 162, web 284, API 628, RLS 111, scripts 42, Go 19 paquetes con `-race`, Playwright 130 (+6 saltadas). **Pendiente de despliegue (no es código):** migraciones `..0100` a `..0500` en Supabase de la nube; `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` y `PUBLIC_WEB_URL` en Vercel (los secretos los escribe el usuario); registrar el webhook en Meta; fila de `whatsapp_numbers`; crear y esperar la plantilla `erp_bridge_reanudar_chat`. Backlog que quedó fuera: estados de entrega de lo que envía el bot; token de Meta por organización (19.2); «repetir último pedido»; aviso a la tienda cuando el bot pasa una conversación a una persona.
+
 ## Siguiente acción
-**Fase 17 cerrada (PR #23, fusionado el 2026-11-30, CI en verde).** Rama actual: `phase-18/whatsapp-bot` (sin push todavía). **Siguiente: Fase 18 «Pedir por WhatsApp (bot)»**, **todas las tareas 18.1 a 18.6 hechas; falta `phase-gate`** (bloque «Fase 18» de `docs/ROADMAP.md`).
+**Fase 18 cerrada (ver arriba).** Siguiente: **Fase 19 «Piloto real y producción»** (rama `phase-19/pilot-and-production`; depende de terceros: un Saint real y la verificación de negocio en Meta, así que puede quedar abierta). Antes de eso, **desplegar la Fase 18 en la nube de pruebas** (lista de pendientes arriba). Hilo anterior: Fase 17 cerrada (PR #23).
+
+(Texto de la Fase 18 mientras estaba en curso, conservado como referencia:) Rama: `phase-18/whatsapp-bot`. **Siguiente: Fase 18 «Pedir por WhatsApp (bot)»**, **todas las tareas 18.1 a 18.6 hechas; falta `phase-gate`** (bloque «Fase 18» de `docs/ROADMAP.md`).
 
 **Relevo para la Fase 18:**
 - **Primero la tanda de decisiones** (una sola, con AskUserQuestion, antes de escribir código): guion y tono de la conversación; qué puede hacer el bot (ver catálogo, pedir, consultar un pedido); cuándo pasa a una persona; si el cliente se identifica por su teléfono registrado (hoy el teléfono y su consentimiento viven en `customer_access_requests` y `notification_recipients`). Con las respuestas, la fase corre sola hasta el Gate.

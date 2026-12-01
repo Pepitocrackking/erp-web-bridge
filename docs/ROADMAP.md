@@ -337,8 +337,8 @@ Producto aparte del de avisos. **Decisiones al inicio de la fase** (una sola tan
 - [x] **18.6** E2E con el simulador y documentación `docs/whatsapp-bot.md`.
 
 ### Gate 18
-- [ ] Una conversación completa en el simulador crea **un solo** pedido, con el precio y el crédito de la API; un mensaje duplicado o reintentado no lo duplica.
-- [ ] Firma inválida rechazada; un número desconocido solo recibe la respuesta fija (o el alta de consumidor final si la tienda lo permite) y **nunca un aviso proactivo** sin consentimiento; un consumidor final no tiene crédito; sin credenciales en el repositorio.
+- [x] Una conversación completa en el simulador crea **un solo** pedido, con el precio y el crédito de la API; un mensaje duplicado o reintentado no lo duplica.
+- [x] Firma inválida rechazada; un número desconocido solo recibe la respuesta fija (o el alta de consumidor final si la tienda lo permite) y **nunca un aviso proactivo** sin consentimiento; un consumidor final no tiene crédito; sin credenciales en el repositorio.
 
 ## Fase 19: Piloto real y producción
 Rama: `phase-19/pilot-and-production`
