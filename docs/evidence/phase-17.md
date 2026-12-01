@@ -123,3 +123,27 @@ coincide con ninguno.
    4:30 debe aparecer «¿Sigues ahí?» y al llegar a 5:00 volver al login con el aviso).
 7. Anota cualquier cosa rara (aunque sea pequeña) y el correo que usaste: yo borro después ese
    usuario y su pedido de prueba.
+
+## Gate 17 (verificación final, 2026-11-30)
+
+Partiendo de una base local recreada (`pnpm db:reset`) y con la web ya desplegada con el último commit.
+
+| Comprobación | Comando | Resultado |
+| --- | --- | --- |
+| Flujo de trabajo | `bash scripts/validate-workflow.sh` | RESULTADO: OK |
+| Build, lint, formato | `pnpm build`, `pnpm lint`, `pnpm format:check` | 3 de 3 con código 0 |
+| Pruebas unitarias | `pnpm test` | shared-types 162, API 371, web 280 (20 suites): todas pasan |
+| RLS y scripts | `pnpm test:db`, `pnpm test:scripts` | 94 y 33 pruebas, 0 fallos |
+| Agente Go | `go test -race -count=1 ./...` | 19 paquetes OK |
+| E2E local completo | `pnpm e2e` (apps/web) | 119 pasan, 6 saltadas (capturas del README), código 0 |
+| Nube: humo | `node scripts/run-with-secrets.mjs -- node scripts/smoke-deployed.mjs` | TODO OK |
+| Nube: navegador real | `playwright.deployed.config.ts` (teléfono y escritorio) | 16 de 16 |
+| Lighthouse 11 móvil | `node scripts/lighthouse-audit.mjs` | 9 pantallas: accesibilidad 100 y PWA 100 |
+
+| Criterio del Gate | Evidencia | Veredicto |
+| --- | --- | --- |
+| Un comprador nuevo completa solicitud, aprobación, pedido e historial sin ayuda, en un teléfono | `e2e-deployed/journey.spec.ts` (Pixel 7 emulado y escritorio, 2 de 2) y recorrido del usuario en su teléfono Android real: todo bien | Pasa |
+| El precio y el total cambian en la tarjeta con el tramo correcto y coinciden con la API | `e2e/pricing.spec.ts` «la tarjeta cotiza en vivo… y coincide con lo que cobra la API» (1, 9, 10, 49 y 50 uds); `test/live-price.spec.tsx` | Pasa |
+| Clave o usuario incorrectos: alerta con estilo, sin revelar cuentas; 5 min sin actividad cierran la sesión con alerta, con navegador real contra la web desplegada | `e2e-deployed/phase17.spec.ts` (credenciales, inactividad 4:30/5:00 y cookie vencida; teléfono y escritorio) y `e2e/idle.spec.ts` (12) | Pasa |
+| Ningún `alert()`/`confirm()` ni mensaje de error sin estilo en las pantallas principales | `test/no-native-dialogs.spec.tsx` (3 pruebas) y `test/alerts.spec.tsx`; la nube comprueba que «Vaciar carrito» usa un diálogo propio | Pasa |
+| Lighthouse: accesibilidad ≥ 90 y PWA 100 % | `scripts/lighthouse-audit.mjs`: 100 y 100 en las 9 pantallas | Pasa |

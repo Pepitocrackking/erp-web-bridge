@@ -318,11 +318,11 @@ Contexto (ampliado el 2026-11-30 a petición del usuario): además del pulido ya
   _Hecho (2026-11-30): parte automática en la nube y recorrido en un teléfono Android real por el usuario, todo bien; un hallazgo cosmético (espacio de la fila de cantidad) corregido y redesplegado. Ver `docs/evidence/phase-17.md`._
 
 ### Gate 17
-- [ ] Un comprador nuevo completa solicitud de acceso, aprobación, pedido y consulta de su historial sin ayuda, en un teléfono.
-- [ ] Al subir la cantidad de un producto el precio y el total cambian en la misma tarjeta, con el tramo correcto, y coinciden con lo que cobra la API al confirmar el pedido.
-- [ ] Clave o usuario incorrectos muestran la alerta con estilo (sin revelar qué cuentas existen); tras 5 minutos sin actividad la sesión se cierra sola y la alerta de inactividad aparece (comprobado con un navegador real contra la web desplegada).
-- [ ] No queda ningún `alert()`/`confirm()` del navegador ni mensaje de error sin estilo en las pantallas principales.
-- [ ] Lighthouse: accesibilidad ≥ 90 y PWA 100 % en las pantallas principales.
+- [x] Un comprador nuevo completa solicitud de acceso, aprobación, pedido y consulta de su historial sin ayuda, en un teléfono.
+- [x] Al subir la cantidad de un producto el precio y el total cambian en la misma tarjeta, con el tramo correcto, y coinciden con lo que cobra la API al confirmar el pedido.
+- [x] Clave o usuario incorrectos muestran la alerta con estilo (sin revelar qué cuentas existen); tras 5 minutos sin actividad la sesión se cierra sola y la alerta de inactividad aparece (comprobado con un navegador real contra la web desplegada).
+- [x] No queda ningún `alert()`/`confirm()` del navegador ni mensaje de error sin estilo en las pantallas principales.
+- [x] Lighthouse: accesibilidad ≥ 90 y PWA 100 % en las pantallas principales.
 
 ## Fase 18: Pedir por WhatsApp (bot)
 Rama: `phase-18/whatsapp-bot`
