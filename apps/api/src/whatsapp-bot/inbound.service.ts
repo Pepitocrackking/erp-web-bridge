@@ -39,7 +39,8 @@ export class InboundService {
     const unknown = messages.length - mine.length;
     if (mine.length === 0) return { accepted: 0, duplicates: 0, unknown };
 
-    const rows = mine.map((m) => ({
+    const rows = mine.map((m, ord) => ({
+      ord, // el orden en que llegaron dentro de la petición
       phone_number_id: m.phoneNumberId,
       wa_message_id: m.waMessageId,
       from_phone: m.fromPhone,
@@ -52,9 +53,10 @@ export class InboundService {
          (org_id, phone_number_id, wa_message_id, from_phone, msg_type, payload, sent_at)
        SELECT n.org_id, r.phone_number_id, r.wa_message_id, r.from_phone, r.msg_type, r.payload, r.sent_at
          FROM jsonb_to_recordset($1::jsonb) AS r(
-                phone_number_id text, wa_message_id text, from_phone text,
+                ord int, phone_number_id text, wa_message_id text, from_phone text,
                 msg_type text, payload jsonb, sent_at timestamptz)
          JOIN public.whatsapp_numbers n ON n.phone_number_id = r.phone_number_id
+        ORDER BY r.ord
        ON CONFLICT (wa_message_id) DO NOTHING
        RETURNING wa_message_id`,
       [JSON.stringify(rows)],

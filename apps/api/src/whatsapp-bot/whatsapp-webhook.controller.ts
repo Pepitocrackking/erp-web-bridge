@@ -17,6 +17,7 @@ import {
 import { ApiExcludeController } from "@nestjs/swagger";
 import { SkipThrottle } from "@nestjs/throttler";
 import { APP_CONFIG, type AppConfig } from "../config";
+import { InboundProcessor } from "./inbound-processor.service";
 import { InboundService } from "./inbound.service";
 import { verifySignature } from "./signature";
 import { extractInboundMessages } from "./webhook-payload";
@@ -55,6 +56,7 @@ export class WhatsAppWebhookController {
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly inbound: InboundService,
+    private readonly processor: InboundProcessor,
   ) {}
 
   @Get()
@@ -102,6 +104,8 @@ export class WhatsAppWebhookController {
       return { received: 0, duplicates: 0, ignored: 0 };
     }
     const result = await this.inbound.ingest(extracted.messages);
+    // Contesta sin esperar al planificador; la respuesta a Meta no depende de ello.
+    if (result.accepted > 0) void this.processor.kick();
     return { received: result.accepted, duplicates: result.duplicates, ignored: result.unknown };
   }
 }

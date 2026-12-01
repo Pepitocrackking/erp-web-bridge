@@ -4,5 +4,6 @@
 process.env.RATE_LIMIT_DEFAULT = "1000000";
 process.env.RATE_LIMIT_SYNC = "1000000";
 process.env.RATE_LIMIT_STRICT = "1000000";
+process.env.WHATSAPP_BOT_INLINE = "false"; // el bot contesta cuando la prueba lo pide
 process.env.WHATSAPP_SCHEDULER = "false"; // las pruebas invocan el servicio a mano
 process.env.BCV_SCHEDULER = "false"; // las pruebas no consultan fuentes externas ni dejan temporizadores

@@ -66,6 +66,11 @@ export interface WhatsAppConfig {
   /** WHATSAPP_SCHEDULER=false apaga la revisión periódica (las pruebas la invocan a mano). */
   schedulerEnabled: boolean;
   /**
+   * WHATSAPP_BOT_INLINE=false: el webhook no intenta contestar al instante tras guardar el mensaje; solo lo hace el
+   * tick. Las pruebas lo apagan para controlar cuándo se procesa.
+   */
+  botInline: boolean;
+  /**
    * WHATSAPP_APP_SECRET: secreto de la app de Meta con el que se firma cada webhook (`X-Hub-Signature-256`). Es un
    * secreto: solo por entorno. Sin él, el webhook entrante no existe (404).
    */
@@ -243,6 +248,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       expireHours: positiveInt(env.WHATSAPP_EXPIRE_HOURS, 24),
       offlineAfterSeconds: positiveInt(env.WHATSAPP_OFFLINE_AFTER_SECONDS, 180),
       schedulerEnabled: env.WHATSAPP_SCHEDULER?.trim().toLowerCase() !== "false",
+      botInline: env.WHATSAPP_BOT_INLINE?.trim().toLowerCase() !== "false",
       appSecret: env.WHATSAPP_APP_SECRET?.trim() || null,
       verifyToken: parseVerifyToken(env.WHATSAPP_VERIFY_TOKEN),
     },

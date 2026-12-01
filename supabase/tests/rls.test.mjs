@@ -1811,7 +1811,7 @@ describe("auditoría estructural de seguridad", () => {
 });
 
 describe("planificador de la API (pg_cron + pg_net, Fase 16)", () => {
-  it("los tres trabajos están programados y activos", async () => {
+  it("los cuatro trabajos están programados y activos", async () => {
     const { rows } = await pool.query(
       "SELECT jobname, schedule, active FROM cron.job WHERE jobname LIKE 'erp-tick-%' ORDER BY jobname",
     );
@@ -1819,6 +1819,7 @@ describe("planificador de la API (pg_cron + pg_net, Fase 16)", () => {
       { jobname: "erp-tick-alerts", schedule: "* * * * *", active: true },
       { jobname: "erp-tick-notifications", schedule: "10 seconds", active: true },
       { jobname: "erp-tick-rate", schedule: "* * * * *", active: true },
+      { jobname: "erp-tick-whatsapp", schedule: "10 seconds", active: true },
     ]);
   });
 
@@ -1834,7 +1835,7 @@ describe("planificador de la API (pg_cron + pg_net, Fase 16)", () => {
     );
   });
 
-  it("solo acepta los tres trabajos conocidos (no sirve para pedir rutas arbitrarias)", async () => {
+  it("solo acepta los cuatro trabajos conocidos (no sirve para pedir rutas arbitrarias)", async () => {
     for (const job of ["../admin", "rate/../x", "", "RATE", "otro"]) {
       await assert.rejects(
         pool.query("SELECT private.call_internal_tick($1)", [job]),
@@ -1849,7 +1850,7 @@ describe("planificador de la API (pg_cron + pg_net, Fase 16)", () => {
       "SELECT count(*)::int AS n FROM vault.secrets WHERE name IN ('internal_tick_secret', 'internal_api_url')",
     );
     if (rows[0].n > 0) return; // un entorno con el planificador ya configurado: no se toca
-    for (const job of ["rate", "alerts", "notifications"]) {
+    for (const job of ["rate", "alerts", "notifications", "whatsapp"]) {
       const r = await pool.query("SELECT private.call_internal_tick($1) AS id", [job]);
       assert.equal(r.rows[0].id, null);
     }
@@ -2074,5 +2075,92 @@ describe("consumidor final y ajustes del bot de WhatsApp (Fase 18.2)", () => {
         );
         assert.equal(r.error?.code, "23514", `nombre ${bad.length} caracteres`);
       }
+    }));
+});
+
+describe("conversaciones del bot de WhatsApp (Fase 18.3)", () => {
+  const PHONE = "+584141234567";
+  const PNID = "920000000000001";
+  const setup = async (c) => {
+    await c.query(`INSERT INTO public.whatsapp_numbers (phone_number_id, org_id) VALUES ($1, $2)`, [PNID, ORG_A]);
+    await c.query(
+      `INSERT INTO public.whatsapp_conversations (org_id, phone, state, mode) VALUES ($1, $2, 'menu', 'bot'), ($3, $2, 'menu', 'bot')`,
+      [ORG_A, PHONE, ORG_B],
+    );
+    await c.query(
+      `INSERT INTO public.whatsapp_outbound (org_id, phone, seq, kind, body) VALUES ($1, $2, 0, 'text', '{"kind":"text","text":"hola"}'), ($3, $2, 0, 'text', '{"kind":"text","text":"hola"}')`,
+      [ORG_A, PHONE, ORG_B],
+    );
+  };
+
+  it("anon no lee ni escribe nada de esto", () =>
+    withTenants(async (c) => {
+      await setup(c);
+      await as(c, null);
+      assertDenied(await attempt(c, `SELECT 1 FROM public.whatsapp_conversations`), "conversations");
+      assertDenied(await attempt(c, `SELECT 1 FROM public.whatsapp_outbound`), "outbound");
+    }));
+
+  it("el personal ve las conversaciones y respuestas de SU organización y de ninguna otra", () =>
+    withTenants(async (c) => {
+      await setup(c);
+      for (const u of [U_OWNER_A, U_ADMIN_A, U_STAFF_A]) {
+        await as(c, u);
+        const conv = await attempt(c, `SELECT org_id FROM public.whatsapp_conversations`);
+        assert.deepEqual(ids(conv), [ORG_A], `conversaciones visibles para ${u}`);
+        const out = await attempt(c, `SELECT org_id FROM public.whatsapp_outbound`);
+        assert.deepEqual(ids(out), [ORG_A], `respuestas visibles para ${u}`);
+      }
+    }));
+
+  it("el comprador y quien no es de la organización no ven nada", () =>
+    withTenants(async (c) => {
+      await setup(c);
+      for (const u of [U_CUST_A1, U_CUST_B, U_NOBODY]) {
+        await as(c, u);
+        assert.equal((await attempt(c, `SELECT 1 FROM public.whatsapp_conversations`)).rowCount, 0, `conversaciones ${u}`);
+        assert.equal((await attempt(c, `SELECT 1 FROM public.whatsapp_outbound`)).rowCount, 0, `respuestas ${u}`);
+      }
+    }));
+
+  it("nadie escribe conversaciones ni respuestas desde el navegador, ni el administrador (el bot es de la API)", () =>
+    withTenants(async (c) => {
+      await setup(c);
+      for (const u of [U_OWNER_A, U_ADMIN_A, U_STAFF_A, U_CUST_A1]) {
+        await as(c, u);
+        assertDenied(await attempt(c, `UPDATE public.whatsapp_conversations SET mode = 'bot'`), `actualizar conversación ${u}`);
+        assertDenied(await attempt(c, `DELETE FROM public.whatsapp_conversations`), `borrar conversación ${u}`);
+        assertDenied(
+          await attempt(c, `INSERT INTO public.whatsapp_outbound (org_id, phone, kind, body) VALUES ($1, $2, 'text', '{}')`, [ORG_A, PHONE]),
+          `insertar respuesta ${u}`,
+        );
+      }
+    }));
+
+  it("cada mensaje se contesta una sola vez: (inbound_id, seq) es único", () =>
+    withTenants(async (c) => {
+      await setup(c);
+      await c.query(
+        `INSERT INTO public.whatsapp_inbound (id, org_id, phone_number_id, wa_message_id, from_phone, msg_type, payload)
+         VALUES ('00000000-0000-0000-0000-0000000000aa', $1, $2, 'wamid.rls-conv', $3, 'text', '{}')`,
+        [ORG_A, PNID, PHONE],
+      );
+      const q = `INSERT INTO public.whatsapp_outbound (org_id, phone, inbound_id, seq, kind, body)
+                 VALUES ($1, $2, '00000000-0000-0000-0000-0000000000aa', 0, 'text', '{}')`;
+      assert.equal((await attempt(c, q, [ORG_A, PHONE])).rowCount, 1);
+      assert.equal((await attempt(c, q, [ORG_A, PHONE])).error?.code, "23505");
+    }));
+
+  it("el pedido por WhatsApp no se puede repetir: (org_id, source_ref) es único", () =>
+    withTenants(async (c) => {
+      const q = `INSERT INTO public.web_orders (org_id, customer_id, total_usd, exchange_rate_used, items, source_ref)
+                 VALUES ($1, $2, 10, 40, $3, 'wa:wamid.rls-dup')`;
+      assert.equal((await attempt(c, q, [ORG_A, C_A1, ITEMS])).rowCount, 1);
+      assert.equal((await attempt(c, q, [ORG_A, C_A1, ITEMS])).error?.code, "23505");
+      // Otra organización puede usar la misma referencia: la unicidad es por tienda.
+      assert.equal(
+        (await attempt(c, q.replace("$2", "$2"), [ORG_B, C_B1, ITEMS])).rowCount,
+        1,
+      );
     }));
 });

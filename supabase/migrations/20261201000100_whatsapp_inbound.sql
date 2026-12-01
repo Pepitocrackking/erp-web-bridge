@@ -22,6 +22,8 @@ CREATE INDEX whatsapp_numbers_org_idx ON public.whatsapp_numbers (org_id);
 
 CREATE TABLE public.whatsapp_inbound (
   id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  -- Orden de llegada. `received_at` no basta: los mensajes de una misma petición comparten la hora de la transacción.
+  seq             BIGINT GENERATED ALWAYS AS IDENTITY,
   org_id          UUID NOT NULL REFERENCES public.organizations (id) ON DELETE CASCADE,
   phone_number_id TEXT NOT NULL REFERENCES public.whatsapp_numbers (phone_number_id) ON DELETE CASCADE,
   -- Id del mensaje en WhatsApp («wamid.…»): único en todo WhatsApp, y la clave de la idempotencia.
@@ -40,7 +42,7 @@ CREATE TABLE public.whatsapp_inbound (
   error_detail    TEXT
 );
 -- Cola: lo pendiente en orden de llegada.
-CREATE INDEX whatsapp_inbound_pending_idx ON public.whatsapp_inbound (received_at) WHERE status = 'pending';
+CREATE INDEX whatsapp_inbound_pending_idx ON public.whatsapp_inbound (seq) WHERE status = 'pending';
 -- Conversación de un teléfono (panel y límites por teléfono).
 CREATE INDEX whatsapp_inbound_phone_idx ON public.whatsapp_inbound (org_id, from_phone, received_at DESC);
 

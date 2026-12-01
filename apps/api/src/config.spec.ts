@@ -161,6 +161,7 @@ describe("loadConfig: WhatsApp", () => {
       expireHours: 24,
       offlineAfterSeconds: 180,
       schedulerEnabled: true,
+      botInline: true,
       appSecret: null,
       verifyToken: null,
     });
