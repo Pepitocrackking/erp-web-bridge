@@ -348,13 +348,32 @@ Depende de terceros: no se puede cerrar sin un comercio piloto y sin la verifica
 - [ ] **19.1** Piloto con un Saint real siguiendo `docs/saint-pilot.md`; guardar el informe de `erp-agent validate` como evidencia y añadir la variante de mapeo de esa versión.
 - [ ] **19.2** Meta en producción: verificación del negocio, número propio, método de pago, plantillas aprobadas y token permanente de usuario del sistema; decidir un número de la plataforma o uno por comercio (si es por comercio, guardar un token por organización).
 - [ ] **19.3** Validar el `ChrystalAdapter` contra un Chrystal real (pasos al final de `docs/chrystal.md`).
-- [ ] **19.4** Supabase de producción: plan Pro (sin pausa), SMTP propio y confirmación de correo, copias de seguridad, rol de base de datos dedicado para la ingesta (hoy `postgres`).
-- [ ] **19.5** Pendientes de seguridad: CSP con nonces, cifrar `agent.yaml` con DPAPI, rotación del token y de la clave del agente.
+- [ ] **19.4** Supabase de producción: plan Pro (sin pausa), SMTP propio y confirmación de correo, copias de seguridad. (El rol dedicado para la ingesta pasó a la 20.6.)
+- [ ] **19.5** Pendientes de seguridad: pasaron a la Fase 20 (20.3 a 20.5).
 
 ### Gate 19
 - [ ] Un pedido web real llega a un Saint real como borrador, con las tablas fiscales intactas (conteos antes y después).
 - [ ] Un aviso de WhatsApp real llega a un cliente real con su consentimiento.
 
+## Fase 20: Endurecimiento y robustez sin terceros
+Rama: `phase-20/hardening`
+
+Contexto (2026-12-01): la Fase 19 depende de Meta (el portfolio quedó **restringido** ese día por una detección de automatización; la revisión puede tardar unos 4 días) y de un comercio piloto. Esta fase junta lo que se puede hacer y verificar **sin terceros**: los pendientes de seguridad de `docs/security.md` (antes 19.4 parcial y 19.5) y dos mejoras del bot. Autorización del usuario: avanzar sin preguntar y usar lo recomendado.
+
+- [ ] **20.1** **Estados de entrega de WhatsApp.** El webhook ya registra los `failed` (código y motivo). Guardar el estado de cada mensaje del bot (`sent`, `delivered`, `read`, `failed` con código) en `whatsapp_outbound` por `wa_message_id`, tolerando que lleguen fuera de orden (nunca retroceder de `read` a `delivered`) y repetidos; verlo en el hilo del panel de conversaciones (✓, ✓✓, error). Pruebas del parser, de integración y E2E con el simulador (que emite estados).
+- [ ] **20.2** **Aviso a la tienda cuando el bot pasa una conversación a una persona** (asesor, 2 malentendidos o crédito excedido): evento y plantilla nuevos en `notifications.ts`, al personal con consentimiento, una sola vez por traspaso. La plantilla se crea en Meta cuando haya acceso.
+- [ ] **20.3** **CSP con nonces** en la web (scripts y estilos) sin romper Next, la PWA ni Realtime; informe de infracciones. Comprobar con Playwright que no hay violaciones en las pantallas principales y que Lighthouse sigue en 100.
+- [ ] **20.4** **Cifrar `agent.yaml` con DPAPI** (alcance máquina) en el agente: comando para cifrar el archivo existente, lectura transparente, y el servicio de Windows sigue arrancando. Prueba real del servicio.
+- [ ] **20.5** **Rotación de claves:** clave del agente (la nueva convive con la anterior durante un plazo y la vieja se revoca) y del token de WhatsApp (guía y comprobación). Panel o script, con pruebas.
+- [ ] **20.6** **Rol de base de datos dedicado para la API/ingesta** (hoy `postgres`): privilegios mínimos por tabla, probado con la suite completa y con RLS.
+
+### Gate 20
+- [ ] Un mensaje del bot muestra su estado de entrega en el panel (probado con el simulador).
+- [ ] Sin infracciones de CSP en las pantallas principales y Lighthouse sin bajar.
+- [ ] El servicio de Windows arranca con un `agent.yaml` cifrado y no se puede leer en texto plano.
+- [ ] Rotar la clave del agente no interrumpe la sincronización; la clave vieja deja de valer tras el plazo.
+- [ ] La API funciona con el rol dedicado y no puede tocar lo que no le corresponde.
+
 ## Backlog posterior
 - Varias claves públicas del agente a la vez; instalador del agente para el primer despliegue; confirmar la actualización del agente por sincronización completada.
-- Estados de entrega de WhatsApp (entregado, leído); sincronizar precios por lista desde el agente; multicompañía en Odoo.
+- Sincronizar precios por lista desde el agente; multicompañía en Odoo.
