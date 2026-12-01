@@ -384,8 +384,8 @@ Contexto (2026-12-01): tareas chicas que quitan riesgo mientras la Fase 19 esper
 - [x] **21.3** *(diferida, decisión del 2026-12-01)* «Repetir último pedido» en el bot pasó al backlog posterior: conviene hacerla cuando el bot funcione con Meta real (la cuenta está restringida) para poder probarla de punta a punta.
 
 ### Gate 21
-- [ ] `idle.spec.ts` pasa 40 corridas seguidas (`--repeat-each=40`).
-- [ ] Un agente instalado con `-encrypt-secrets` arranca como servicio con `agent.yaml` cifrado (prueba real del servicio de Windows).
+- [x] `idle.spec.ts` pasa 40 corridas seguidas (`--repeat-each=40`).
+- [x] Un agente instalado con `-encrypt-secrets` arranca como servicio con `agent.yaml` cifrado (prueba real del servicio de Windows).
 - [x] (21.3 diferida: no aplica a esta fase; ver el backlog posterior).
 
 ## Backlog posterior
