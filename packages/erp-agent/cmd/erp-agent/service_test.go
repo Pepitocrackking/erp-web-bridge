@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -88,5 +89,83 @@ func TestLogDelServicioPorDefectoVaJuntoALaBase(t *testing.T) {
 	cfg.Log.File = filepath.Join(dir, "otro.log")
 	if serviceLogFile(cfg) != cfg.Log.File {
 		t.Fatal("un log configurado debe respetarse")
+	}
+}
+
+// -encrypt-secrets cifra ANTES de instalar y, si no puede, no deja nada a medias.
+func TestEncryptBeforeInstall(t *testing.T) {
+	p := writeTemp(t, sampleYAML)
+	var out bytes.Buffer
+	err := encryptBeforeInstall(p, &out)
+	if runtime.GOOS != "windows" {
+		if err == nil || !strings.Contains(err.Error(), "no se instala nada") {
+			t.Fatalf("fuera de Windows debía fallar claro: %v", err)
+		}
+		if after, _ := os.ReadFile(p); string(after) != sampleYAML {
+			t.Fatal("un cifrado fallido no debe tocar el archivo")
+		}
+		t.Skip("DPAPI solo en Windows")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "2 valor(es)") {
+		t.Fatalf("salida: %q", out.String())
+	}
+	enc, _ := os.ReadFile(p)
+	if strings.Contains(string(enc), "super_secreta") || strings.Count(string(enc), "dpapi:") != 2 {
+		t.Fatalf("no quedó cifrado:\n%s", enc)
+	}
+	// El servicio leerá lo mismo que había.
+	cfg, err := config.Load(p)
+	if err != nil || cfg.API.APIKey != "erp_clave_super_secreta_123" {
+		t.Fatalf("carga: %v %q", err, cfg.API.APIKey)
+	}
+	// Reinstalar con el archivo ya cifrado no cambia nada.
+	out.Reset()
+	if err := encryptBeforeInstall(p, &out); err != nil || !strings.Contains(out.String(), "ya estaban cifrados") {
+		t.Fatalf("segunda vez: %v %q", err, out.String())
+	}
+	if plain, _ := plainSecrets(p); len(plain) != 0 {
+		t.Fatalf("quedaron en texto: %v", plain)
+	}
+}
+
+func TestPlainSecretsYAviso(t *testing.T) {
+	p := writeTemp(t, sampleYAML)
+	plain, err := plainSecrets(p)
+	if err != nil || len(plain) != 2 || plain[0] != "api.api_key" || plain[1] != "erp.saint.dsn" {
+		t.Fatalf("plainSecrets = %v, %v", plain, err)
+	}
+	var errb bytes.Buffer
+	warnPlainSecrets(p, &errb)
+	got := errb.String()
+	if !strings.Contains(got, "aviso:") || !strings.Contains(got, "api.api_key, erp.saint.dsn") ||
+		!strings.Contains(got, "config encrypt") || !strings.Contains(got, "-encrypt-secrets") {
+		t.Fatalf("aviso incompleto: %q", got)
+	}
+	if strings.Contains(got, "super_secreta") || strings.Contains(got, "Clave-De-Saint") {
+		t.Fatalf("el aviso muestra un secreto: %q", got)
+	}
+	// Sin secretos en el archivo (vienen del entorno) no hay aviso.
+	q := writeTemp(t, "api: {url: \"https://api.ejemplo.test\"}\nerp: {type: mock}\n")
+	errb.Reset()
+	warnPlainSecrets(q, &errb)
+	if errb.Len() != 0 {
+		t.Fatalf("no debía avisar: %q", errb.String())
+	}
+}
+
+// Con -encrypt-secrets y una configuración inválida no se toca nada (la validación va primero).
+func TestInstallEncryptSecretsConConfigInvalidaNoTocaNada(t *testing.T) {
+	body := "api: {url: \"http://remoto.com\", api_key: secreta}\nerp: {type: raro}\n"
+	p := writeTemp(t, body)
+	var out, errb bytes.Buffer
+	code := serviceCmd([]string{"install", "-config", p, "-encrypt-secrets", "-name", "ErpAgentPruebaInvalida"}, noEnv, &out, &errb)
+	if code != 1 || !strings.Contains(errb.String(), "no es válida") {
+		t.Fatalf("code=%d stderr=%q", code, errb.String())
+	}
+	if after, _ := os.ReadFile(p); string(after) != body {
+		t.Fatal("no debe cifrar un archivo que no se va a instalar")
 	}
 }

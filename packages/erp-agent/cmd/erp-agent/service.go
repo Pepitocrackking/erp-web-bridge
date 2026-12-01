@@ -31,6 +31,8 @@ opciones de install:
   -config <ruta>     archivo agent.yaml (obligatorio; se valida y se protege con permisos)
   -account <cuenta>  LocalService (por defecto), NetworkService o DOMINIO\usuario
   -password-env <VAR>  variable de entorno con la contraseña de una cuenta de usuario
+  -encrypt-secrets   cifra con DPAPI (ámbito de máquina) los secretos de agent.yaml antes de instalar;
+                     sin esta opción, avisa si quedan en texto plano (ver "erp-agent config")
 
 Los secretos (api_key y dsn) van en agent.yaml, nunca en la línea de comandos.
 Instalar y desinstalar exigen una consola de administrador.
@@ -47,10 +49,12 @@ func serviceCmd(args []string, getenv func(string) string, stdout, stderr io.Wri
 	fs.SetOutput(stderr)
 	name := fs.String("name", winsvc.DefaultName, "nombre del servicio")
 	var cfgPath, account, passwordEnv *string
+	var encryptFlag *bool
 	if action == "install" {
 		cfgPath = fs.String("config", "", "archivo agent.yaml")
 		account = fs.String("account", "LocalService", "cuenta del servicio")
 		passwordEnv = fs.String("password-env", "", "variable de entorno con la contraseña")
+		encryptFlag = fs.Bool("encrypt-secrets", false, "cifra los secretos de agent.yaml con DPAPI")
 	}
 	if err := fs.Parse(args[1:]); err != nil {
 		return 2
@@ -61,9 +65,13 @@ func serviceCmd(args []string, getenv func(string) string, stdout, stderr io.Wri
 	case "install":
 		var opts winsvc.InstallOptions
 		opts, err = installOptions(*name, *cfgPath, *account, getenv(*passwordEnv))
+		if err == nil && *encryptFlag {
+			err = encryptBeforeInstall(opts.ConfigPath, stdout)
+		}
 		if err == nil {
 			if err = winsvc.Install(opts); err == nil {
 				fmt.Fprintf(stdout, "servicio %q instalado (cuenta %s). Arráncalo con: erp-agent service start -name %s\n", *name, *account, *name)
+				warnPlainSecrets(opts.ConfigPath, stderr)
 			}
 		}
 	case "uninstall":
@@ -130,6 +138,38 @@ func installOptions(name, cfgPath, account, password string) (winsvc.InstallOpti
 		Password:   password,
 		DataDirs:   dirs,
 	}, nil
+}
+
+// encryptBeforeInstall cifra los secretos de agent.yaml con DPAPI ANTES de instalar el servicio, para que
+// nunca exista un servicio instalado con las credenciales en texto plano. Es idempotente: reinstalar con un
+// archivo ya cifrado no cambia nada. Si lo cifrado no carga de vuelta, no se instala nada.
+func encryptBeforeInstall(cfgPath string, stdout io.Writer) error {
+	n, err := encryptSecrets(cfgPath)
+	if err != nil {
+		return fmt.Errorf("no se pudieron cifrar los secretos de %s (no se instala nada): %w", cfgPath, err)
+	}
+	// Lo que va a leer el servicio: se comprueba que el archivo cifrado carga y descifra.
+	if _, err := config.Load(cfgPath); err != nil {
+		return fmt.Errorf("el archivo cifrado no carga (no se instala nada):\n%w", err)
+	}
+	if n == 0 {
+		fmt.Fprintln(stdout, "secretos: ya estaban cifrados (o vienen de las variables ERP_AGENT_*)")
+	} else {
+		fmt.Fprintf(stdout, "secretos: %d valor(es) de agent.yaml cifrado(s) con DPAPI (solo este equipo los descifra)\n", n)
+	}
+	return nil
+}
+
+// warnPlainSecrets avisa, tras instalar, si agent.yaml aún guarda secretos en texto plano. Es solo un aviso:
+// el servicio funciona igual, pero las credenciales quedarían legibles para quien copie el archivo.
+func warnPlainSecrets(cfgPath string, stderr io.Writer) {
+	plain, err := plainSecrets(cfgPath)
+	if err != nil || len(plain) == 0 {
+		return
+	}
+	fmt.Fprintf(stderr, "aviso: %s guarda %d secreto(s) en texto plano (%s).\n"+
+		"       Cífralos con: erp-agent config encrypt -config %s   (o instala con -encrypt-secrets)\n",
+		cfgPath, len(plain), strings.Join(plain, ", "), cfgPath)
 }
 
 // serviceLogFile es el archivo de log del servicio: el configurado o, si falta,
