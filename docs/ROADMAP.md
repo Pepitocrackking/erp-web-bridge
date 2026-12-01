@@ -334,7 +334,7 @@ Producto aparte del de avisos. **Decisiones al inicio de la fase** (una sola tan
 - [x] **18.3** Motor de conversación **guiado, de preguntas cerradas** (botones y listas; poco o nada que escribir), con estado en base de datos: categorías → productos → cantidad por botones → resumen → confirmar; también buscar escribiendo un nombre. **El precio, el total y el crédito los decide siempre la API** (el bot no manda precios).
 - [x] **18.4** Respuestas con texto libre dentro de la ventana de 24 h y con plantilla fuera de ella; límites por teléfono (anti-abuso) y pasar a una persona.
 - [x] **18.5** Panel: conversaciones y botón «tomar el control»; el simulador (`scripts/whatsapp-sim.mjs`) recibe y envía mensajes entrantes para las pruebas.
-- [ ] **18.6** E2E con el simulador y documentación `docs/whatsapp-bot.md`.
+- [x] **18.6** E2E con el simulador y documentación `docs/whatsapp-bot.md`.
 
 ### Gate 18
 - [ ] Una conversación completa en el simulador crea **un solo** pedido, con el precio y el crédito de la API; un mensaje duplicado o reintentado no lo duplica.
