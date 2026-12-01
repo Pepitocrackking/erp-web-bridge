@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { USERS, login, loginAndOpenCatalog } from "./helpers";
+import { PASSWORD, USERS, login, loginAndOpenCatalog } from "./helpers";
 
 // Datos del seed (demo-saint, tasa 36,50): P00001 cuesta $ 4,70 en la lista base y $ 4,23 en la
 // lista Mayorista del cliente C00001 (-10 %). 4,23 x 36,5 = 154,395 -> Bs. 154,40.
@@ -17,6 +17,40 @@ test.describe("acceso", () => {
       "Correo o contraseña incorrectos.",
     );
     await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test("credenciales incorrectas: alerta clara, correo conservado, campos marcados y foco en la contraseña", async ({
+    page,
+  }) => {
+    await login(page, USERS.customer, "mala-clave");
+    const alert = page.locator("form").getByRole("alert");
+    await expect(alert).toHaveText("Correo o contraseña incorrectos.");
+    await expect(page).toHaveURL(/\/login$/);
+
+    const email = page.getByLabel("Correo");
+    const password = page.getByLabel("Contraseña");
+    await expect(email).toHaveValue(USERS.customer); // el correo se conserva
+    await expect(password).toHaveValue(""); // la contraseña nunca
+    await expect(password).toBeFocused();
+    await expect(email).toHaveAttribute("aria-invalid", "true");
+    await expect(password).toHaveAttribute("aria-invalid", "true");
+    await expect(password).toHaveAccessibleDescription("Correo o contraseña incorrectos.");
+
+    // Corregir y volver a intentar entra.
+    await password.fill(PASSWORD);
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await expect(page).toHaveURL(/\/catalogo$/);
+  });
+
+  test("un correo que no existe da el mismo mensaje que una contraseña mala (no revela cuentas)", async ({
+    page,
+  }) => {
+    await login(page, "fantasma-que-no-existe@demo-saint.test", "cualquier-clave-123");
+    await expect(page.locator("form").getByRole("alert")).toHaveText(
+      "Correo o contraseña incorrectos.",
+    );
+    await expect(page.getByLabel("Correo")).toHaveValue("fantasma-que-no-existe@demo-saint.test");
+    await expect(page.getByLabel("Contraseña")).toBeFocused();
   });
 
   test("salir cierra la sesión", async ({ page }) => {

@@ -65,7 +65,7 @@ export default async function SimulatorPage() {
           <Link href="/catalogo" className="underline">
             Catálogo
           </Link>
-          <SignOutButton className="underline" />
+          <SignOutButton />
         </nav>
       </header>
       {enabled ? (

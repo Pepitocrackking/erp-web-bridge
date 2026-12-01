@@ -3,6 +3,16 @@
 import { formatBs, formatUsd } from "@erp-web-bridge/shared-types";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
+import {
+  Alert,
+  BuyIcon,
+  Button,
+  ButtonLink,
+  CartIcon,
+  DeleteIcon,
+  notify,
+  useConfirm,
+} from "../../components/ui";
 import { tierNotes, type Quote } from "../../lib/quote";
 import type { OrderFailure } from "../../lib/orders";
 import { useCart } from "../../lib/use-cart";
@@ -10,6 +20,7 @@ import { placeOrder, quoteCart, type PlacedOrder } from "./actions";
 
 export function CartView({ userId, orgName }: { userId: string; orgName: string }) {
   const cart = useCart(userId);
+  const ask = useConfirm();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [failure, setFailure] = useState<OrderFailure | null>(null);
@@ -60,9 +71,12 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
           Referencia: <span data-testid="placed-id">{placed.id.slice(0, 8)}</span>. {orgName} lo
           recibirá como borrador en su sistema para aprobarlo.
         </p>
-        <Link href="/catalogo" className="mt-4 inline-block underline">
-          Seguir comprando
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <ButtonLink href="/catalogo" variant="secondary" icon={<CartIcon className="size-4" />}>
+            Seguir comprando
+          </ButtonLink>
+          <ButtonLink href="/pedidos">Ver mis pedidos</ButtonLink>
+        </div>
       </section>
     );
   }
@@ -88,6 +102,7 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
       if (result.ok) {
         cart.clear();
         setPlaced(result.order);
+        notify.success("Pedido recibido");
       } else {
         setFailure(result.failure);
       }
@@ -96,26 +111,27 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
 
   return (
     <div className="flex flex-col gap-6">
-      {loadError && (
-        <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-800">
-          {loadError}
-        </p>
-      )}
+      {loadError && <Alert tone="error">{loadError}</Alert>}
 
       {quote && quote.unavailableSkus.length > 0 && (
-        <div role="alert" className="rounded bg-amber-50 p-3 text-sm text-amber-900">
+        <Alert tone="warning">
           <p>Estos productos ya no están disponibles y hay que quitarlos para enviar el pedido:</p>
           <ul className="mt-1 list-inside list-disc">
             {quote.unavailableSkus.map((sku) => (
               <li key={sku}>
                 {sku}{" "}
-                <button className="underline" onClick={() => cart.remove(sku)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => cart.remove(sku)}
+                  icon={<DeleteIcon className="size-4" />}
+                >
                   Quitar
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
-        </div>
+        </Alert>
       )}
 
       <table className="w-full text-left text-sm">
@@ -193,13 +209,15 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
                 <span className="text-xs text-slate-600">{formatBs(line.lineBs)}</span>
               </td>
               <td className="pl-2 text-right">
-                <button
+                <Button
+                  variant="ghostDanger"
+                  size="sm"
                   onClick={() => cart.remove(line.sku)}
                   aria-label={`Quitar ${line.name}`}
-                  className="text-red-700 underline"
+                  icon={<DeleteIcon className="size-4" />}
                 >
                   Quitar
-                </button>
+                </Button>
               </td>
             </tr>
           ))}
@@ -230,14 +248,10 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
             <dd />
           </dl>
           {quote.exceedsCredit && (
-            <p
-              role="alert"
-              className="mt-3 rounded bg-red-50 p-3 text-sm text-red-800"
-              data-testid="over-credit"
-            >
+            <Alert tone="error" className="mt-3" data-testid="over-credit">
               Este pedido supera tu crédito disponible por {formatUsd(quote.overByUsd)}. Reduce
               cantidades o quita productos para poder enviarlo.
-            </p>
+            </Alert>
           )}
         </section>
       )}
@@ -254,11 +268,7 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
       </label>
 
       {failure && (
-        <div
-          role="alert"
-          className="rounded bg-red-50 p-3 text-sm text-red-800"
-          data-testid="order-failure"
-        >
+        <Alert tone="error" data-testid="order-failure">
           <p className="font-medium">{failure.message}</p>
           {failure.code === "credit_limit_exceeded" && (
             <p>
@@ -266,23 +276,38 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
               {formatUsd(failure.credit.availableUsd)}.
             </p>
           )}
-        </div>
+        </Alert>
       )}
 
       <div className="flex flex-wrap items-center gap-4">
-        <button
+        <Button
+          variant="buy"
           onClick={submit}
-          disabled={blocked || sending}
-          className="rounded bg-emerald-700 px-5 py-2 font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+          disabled={blocked}
+          loading={sending}
+          icon={<BuyIcon className="size-4" />}
         >
           {sending ? "Enviando…" : "Confirmar pedido"}
-        </button>
-        <button onClick={() => cart.clear()} className="text-sm underline">
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={async () => {
+            const accepted = await ask({
+              title: "¿Vaciar el carrito?",
+              message: "Se quitarán todos los productos. No se puede deshacer.",
+              confirmLabel: "Sí, vaciar",
+              tone: "danger",
+            });
+            if (accepted) cart.clear();
+          }}
+          icon={<DeleteIcon className="size-4" />}
+        >
           Vaciar carrito
-        </button>
-        <Link href="/catalogo" className="text-sm underline">
+        </Button>
+        <ButtonLink href="/catalogo" size="sm">
           Seguir comprando
-        </Link>
+        </ButtonLink>
       </div>
     </div>
   );

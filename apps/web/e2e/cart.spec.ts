@@ -25,6 +25,8 @@ async function addToCart(page: Page, sku: string, name: string, quantity: number
     await expect(input).toHaveValue(String(quantity), { timeout: 500 });
   }).toPass({ timeout: 10_000 });
   await page.getByRole("button", { name: `Agregar ${name} al carrito` }).click();
+  // Aviso emergente con estilo (sonner), no el alert() del navegador.
+  await expect(page.getByText(`Agregado al carrito: ${quantity} × ${name}`).first()).toBeVisible();
 }
 
 async function openCart(page: Page) {
@@ -65,8 +67,28 @@ test.describe("carrito y pedidos", () => {
     await page.reload();
     await expect(page.getByTestId("line-usd-P00001")).toHaveText("$ 80,40");
 
+    // Vaciar pide confirmación con un diálogo de la app (nunca el confirm() del navegador).
+    const nativeDialogs: string[] = [];
+    page.on("dialog", (d) => {
+      nativeDialogs.push(d.message());
+      void d.dismiss();
+    });
     await page.getByRole("button", { name: "Vaciar carrito" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "¿Vaciar el carrito?" });
+    await expect(dialog).toBeVisible();
+    // El foco empieza en «Cancelar» (acción destructiva) y Esc cancela sin vaciar nada.
+    await expect(dialog.getByRole("button", { name: "Cancelar" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId("line-usd-P00001")).toHaveText("$ 80,40");
+    await page.getByRole("button", { name: "Vaciar carrito" }).click();
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+    await expect(page.getByTestId("line-usd-P00001")).toHaveText("$ 80,40");
+
+    await page.getByRole("button", { name: "Vaciar carrito" }).click();
+    await dialog.getByRole("button", { name: "Sí, vaciar" }).click();
     await expect(page.getByText("Tu carrito está vacío.")).toBeVisible();
+    expect(nativeDialogs).toEqual([]);
   });
 
   test("un pedido dentro del crédito se crea y descuenta del crédito disponible", async ({

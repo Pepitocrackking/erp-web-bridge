@@ -154,6 +154,60 @@ test.describe("precios por lista y por volumen (Gate 10)", () => {
     expect((await nine.json()).total_usd).toBe(34.65);
   });
 
+  test("la tarjeta cotiza en vivo al cambiar la cantidad y coincide con lo que cobra la API", async ({
+    browser,
+    request,
+  }) => {
+    // Comprador B (lista L3): 9 -> 3,85; 10 -> 3,66; 50 -> 3,47 (ver el seed arriba).
+    const expected = [
+      { qty: 1, unit: "$ 3,85", total: "$ 3,85", apiTotal: 3.85 },
+      { qty: 9, unit: "$ 3,85", total: "$ 34,65", apiTotal: 34.65 },
+      { qty: 10, unit: "$ 3,66", total: "$ 36,60", apiTotal: 36.6 },
+      { qty: 49, unit: "$ 3,66", total: "$ 179,34", apiTotal: 179.34 },
+      { qty: 50, unit: "$ 3,47", total: "$ 173,50", apiTotal: 173.5 },
+    ];
+    const ctx = await browser.newContext({ baseURL: "http://localhost:3100", locale: "es-VE" });
+    const page = await ctx.newPage();
+    try {
+      await loginAndOpenCatalog(page, BUYER_B);
+      await search(page, SKU);
+      const card = page.getByRole("article", { name: NAME });
+      const input = page.getByLabel(`Cantidad de ${NAME}`);
+      for (const e of expected) {
+        // `toPass`: el campo puede hidratarse después de la primera escritura.
+        await expect(async () => {
+          await input.fill(String(e.qty));
+          await expect(card.getByTestId("live-total-usd")).toHaveText(e.total, { timeout: 500 });
+        }).toPass({ timeout: 10_000 });
+        await expect(card.getByTestId("live-unit")).toHaveText(e.unit);
+        // El precio grande de la tarjeta no cambia: es el de una unidad.
+        await expect(card.getByTestId("price-usd")).toHaveText("$ 3,85");
+      }
+      await expect(card.getByTestId("live-applied")).toContainText(
+        "Con 50 unidades pagas $ 3,47 c/u: ahorras $ 19,00",
+      );
+      await expect(card.getByTestId("live-next")).toHaveCount(0);
+
+      // Una cantidad inválida quita el total y deshabilita «Agregar», sin mensajes de error.
+      await input.fill("");
+      await expect(card.getByTestId("live-total-usd")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: `Agregar ${NAME} al carrito` })).toBeDisabled();
+    } finally {
+      await ctx.close();
+    }
+
+    // Lo que cotizó la tarjeta es lo que cobra la API al confirmar el pedido.
+    const token = await tokenOf(request, BUYER_B);
+    for (const e of expected) {
+      const res = await request.post(`${API_URL}/v1/orgs/${DEMO_ORG_ID}/orders`, {
+        headers: { authorization: `Bearer ${token}` },
+        data: { items: [{ sku: SKU, quantity: e.qty }], notes: NOTE },
+      });
+      expect(res.status(), `cantidad ${e.qty}`).toBe(201);
+      expect((await res.json()).total_usd, `cantidad ${e.qty}`).toBe(e.apiTotal);
+    }
+  });
+
   test("la API recalcula el precio y rechaza uno manipulado desde el cliente", async ({
     request,
   }) => {

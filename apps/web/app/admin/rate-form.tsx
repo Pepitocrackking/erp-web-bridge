@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Alert, Button } from "../../components/ui";
 import type { FormState } from "../../lib/form-state";
 import { setExchangeRate } from "./actions";
 
@@ -20,22 +21,18 @@ export function RateForm({ currentRate }: { currentRate: number }) {
           className="w-36 rounded border border-slate-300 px-3 py-2 font-normal"
         />
       </label>
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
-      >
+      <Button type="submit" loading={pending}>
         {pending ? "Guardando…" : "Fijar tasa"}
-      </button>
+      </Button>
       {state.error && (
-        <p role="alert" className="w-full text-sm text-red-700">
+        <Alert tone="error" className="w-full">
           {state.error}
-        </p>
+        </Alert>
       )}
       {state.info && (
-        <p role="status" className="w-full text-sm text-emerald-800">
+        <Alert tone="success" className="w-full">
           {state.info}
-        </p>
+        </Alert>
       )}
     </form>
   );

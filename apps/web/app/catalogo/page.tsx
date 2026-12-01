@@ -4,14 +4,17 @@ import { redirect } from "next/navigation";
 import {
   fetchCatalog,
   fetchCategories,
-  fetchMembership,
+  fetchMembershipChoice,
   parseCatalogParams,
   type CatalogParams,
 } from "../../lib/catalog";
 import { createClient } from "../../lib/supabase/server";
+import { cartScope } from "../../lib/cart";
+import { OrgSwitcher } from "../org-switcher";
 import { CartLink } from "./cart-link";
 import { CatalogLive } from "./catalog-live";
 import { ProductCard } from "./product-card";
+import { ButtonLink, Button, SearchIcon, UserIcon } from "../../components/ui";
 import { SignOutButton } from "../sign-out-button";
 
 export const metadata = { title: "Catálogo · ERP Web Bridge" };
@@ -37,7 +40,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const membership = await fetchMembership(supabase, user.id);
+  const { current: membership, all: memberships } = await fetchMembershipChoice(supabase, user.id);
   // Sin empresa todavía: pedir acceso (o ver el estado de la solicitud).
   if (!membership) redirect("/acceso");
 
@@ -57,24 +60,36 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
             Tasa del día: {formatBs(membership.rateBs)} por USD
           </p>
         </div>
-        <div className="flex items-center gap-4 text-sm">
-          {membership.role === "customer" && <CartLink userId={user.id} />}
+        <div className="flex flex-wrap items-center gap-2">
+          <OrgSwitcher
+            memberships={memberships}
+            currentOrgId={membership.orgId}
+            returnTo="/catalogo"
+          />
           {membership.role === "customer" && (
-            <Link href="/cuenta/notificaciones" className="underline">
+            <CartLink userId={cartScope(user.id, membership.orgId)} />
+          )}
+          {membership.role === "customer" && (
+            <ButtonLink href="/pedidos" size="sm">
+              Mis pedidos
+            </ButtonLink>
+          )}
+          {membership.role === "customer" && (
+            <ButtonLink href="/cuenta/notificaciones" size="sm">
               Avisos por WhatsApp
-            </Link>
+            </ButtonLink>
           )}
           {membership.role !== "customer" && (
-            <Link href="/admin" className="underline">
+            <ButtonLink href="/admin" size="sm" icon={<UserIcon className="size-4" />}>
               Panel
-            </Link>
+            </ButtonLink>
           )}
           {(membership.role === "owner" || membership.role === "admin") && (
-            <Link href="/admin/solicitudes" className="underline">
+            <ButtonLink href="/admin/solicitudes" size="sm">
               Solicitudes de acceso
-            </Link>
+            </ButtonLink>
           )}
-          <SignOutButton className="underline" />
+          <SignOutButton />
         </div>
       </header>
 
@@ -88,9 +103,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
           className="min-w-0 flex-1 rounded border border-slate-300 px-3 py-2"
         />
         {params.category && <input type="hidden" name="category" value={params.category} />}
-        <button className="rounded bg-emerald-700 px-4 py-2 font-medium text-white hover:bg-emerald-800">
+        <Button type="submit" icon={<SearchIcon className="size-4" />}>
           Buscar
-        </button>
+        </Button>
       </form>
 
       <nav aria-label="Categorías" className="mb-6 flex flex-wrap gap-2">
@@ -125,7 +140,10 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {catalog.items.map((item) => (
             <li key={item.id}>
-              <ProductCard item={item} buyerId={buyer ? user.id : undefined} />
+              <ProductCard
+                item={item}
+                buyerId={buyer ? cartScope(user.id, membership.orgId) : undefined}
+              />
             </li>
           ))}
         </ul>
@@ -141,7 +159,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
               ← Anterior
             </Link>
           ) : (
-            <span className="text-slate-400">← Anterior</span>
+            <span className="text-slate-500">← Anterior</span>
           )}
           <span>
             Página {catalog.page} de {catalog.pageCount}
@@ -151,7 +169,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
               Siguiente →
             </Link>
           ) : (
-            <span className="text-slate-400">Siguiente →</span>
+            <span className="text-slate-500">Siguiente →</span>
           )}
         </nav>
       )}

@@ -7,6 +7,7 @@ import {
   rateAutoStatusText,
   type RateAutoState,
 } from "../../lib/admin";
+import { Alert, Button } from "../../components/ui";
 import type { FormState } from "../../lib/form-state";
 import { refreshRateAuto, saveRateAuto } from "./actions";
 
@@ -113,47 +114,44 @@ export function RateAutoPanel({
               />
               Respetar la tasa manual de hoy
             </label>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
-            >
+            <Button type="submit" size="sm" loading={saving}>
               {saving ? "Guardando…" : "Guardar"}
-            </button>
+            </Button>
             {saveState.error && (
-              <p role="alert" className="w-full text-sm text-red-700">
+              <Alert tone="error" className="w-full">
                 {saveState.error}
-              </p>
+              </Alert>
             )}
             {saveState.info && (
-              <p role="status" className="w-full text-sm text-emerald-800">
+              <Alert tone="success" className="w-full">
                 {saveState.info}
-              </p>
+              </Alert>
             )}
           </form>
 
           <form action={refresh} className="mt-3 flex flex-wrap items-center gap-3">
-            <button
+            <Button
               type="submit"
-              disabled={refreshing}
+              variant="secondary"
+              size="sm"
+              loading={refreshing}
               data-testid="rate-auto-refresh"
-              className="rounded border border-slate-400 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 disabled:opacity-60"
             >
               {refreshing ? "Consultando…" : "Actualizar ahora"}
-            </button>
+            </Button>
             <label className="flex items-center gap-2 text-xs text-slate-700">
               <input type="checkbox" name="force" />
               Aceptar aunque cambie mucho o haya una tasa manual de hoy
             </label>
             {refreshState.error && (
-              <p role="alert" className="w-full text-sm text-red-700">
+              <Alert tone="error" className="w-full">
                 {refreshState.error}
-              </p>
+              </Alert>
             )}
             {refreshState.info && (
-              <p role="status" className="w-full text-sm text-emerald-800">
+              <Alert tone="success" className="w-full">
                 {refreshState.info}
-              </p>
+              </Alert>
             )}
           </form>
         </>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { Alert, Button } from "../../../components/ui";
 import { changedRows, rowErrors, SIMULATOR_MAX_CHANGES, type SimRow } from "../../../lib/simulator";
 import { syncSimulatedInventory, type SyncOutcome } from "./actions";
 
@@ -92,31 +93,26 @@ export function Simulator({ initial }: { initial: SimRow[] }) {
             </label>
           ))}
           <div className="flex items-end">
-            <button
-              onClick={addRow}
-              className="w-full rounded border border-emerald-700 px-3 py-1 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
-            >
+            <Button variant="secondary" size="sm" fullWidth onClick={addRow}>
               Agregar
-            </button>
+            </Button>
           </div>
         </div>
         {draftError && (
-          <p role="alert" className="mt-2 text-sm text-red-700">
+          <Alert tone="error" className="mt-2">
             {draftError}
-          </p>
+          </Alert>
         )}
       </section>
 
       <div className="flex flex-wrap items-center gap-4">
-        <button
+        <Button
           onClick={send}
-          disabled={
-            pending.length === 0 || invalid || pending.length > SIMULATOR_MAX_CHANGES || sending
-          }
-          className="rounded bg-emerald-700 px-5 py-2 font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+          loading={sending}
+          disabled={pending.length === 0 || invalid || pending.length > SIMULATOR_MAX_CHANGES}
         >
           {sending ? "Sincronizando…" : "Sincronizar con la nube"}
-        </button>
+        </Button>
         <p className="text-sm text-slate-700" data-testid="pending-changes">
           {pending.length === 0
             ? "Sin cambios pendientes"
@@ -125,19 +121,13 @@ export function Simulator({ initial }: { initial: SimRow[] }) {
               : `${pending.length} cambios pendientes`}
         </p>
         {invalid && (
-          <p role="alert" className="text-sm text-red-700">
-            Hay filas con errores: corrígelas para poder sincronizar.
-          </p>
+          <Alert tone="warning">Hay filas con errores: corrígelas para poder sincronizar.</Alert>
         )}
       </div>
       {result && (
-        <p
-          role={result.ok ? "status" : "alert"}
-          data-testid="sync-result"
-          className={`rounded p-3 text-sm ${result.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}
-        >
+        <Alert tone={result.ok ? "success" : "error"} data-testid="sync-result">
           {result.text}
-        </p>
+        </Alert>
       )}
 
       <div className="overflow-x-auto">

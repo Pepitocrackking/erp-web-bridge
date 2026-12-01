@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import type { FormState } from "../../lib/form-state";
+import { Alert, Button } from "../../components/ui";
 import { retryOrder } from "./actions";
 
 const initial: FormState = { error: null, info: null };
@@ -12,22 +13,18 @@ export function RetryOrderButton({ orderId }: { orderId: string }) {
   return (
     <form action={action} className="mt-1 flex flex-wrap items-center gap-2">
       <input type="hidden" name="orderId" value={orderId} />
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded border border-slate-400 px-2 py-0.5 text-xs font-medium hover:bg-slate-100 disabled:opacity-60"
-      >
+      <Button type="submit" variant="secondary" size="sm" loading={pending}>
         {pending ? "Reintentando…" : "Reintentar"}
-      </button>
+      </Button>
       {state.error && (
-        <span role="alert" className="text-xs text-red-700">
+        <Alert tone="error" size="sm">
           {state.error}
-        </span>
+        </Alert>
       )}
       {state.info && (
-        <span role="status" className="text-xs text-emerald-800">
+        <Alert tone="success" size="sm">
           {state.info}
-        </span>
+        </Alert>
       )}
     </form>
   );

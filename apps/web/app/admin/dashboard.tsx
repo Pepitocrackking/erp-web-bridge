@@ -1,8 +1,7 @@
 "use client";
 
 import { formatBs, formatUsd, usdToBs } from "@erp-web-bridge/shared-types";
-import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   PANEL_LIST_SIZE,
   agentStatus,
@@ -28,6 +27,7 @@ import {
   type SyncLogRow,
 } from "../../lib/admin";
 import { authorizeRealtime, createClient } from "../../lib/supabase/client";
+import { ButtonLink } from "../../components/ui";
 import { SignOutButton } from "../sign-out-button";
 import { RateAutoPanel } from "./rate-auto-panel";
 import { RateForm } from "./rate-form";
@@ -95,12 +95,15 @@ export function AdminDashboard({
   orgName,
   canSetRate,
   showSimulator,
+  orgSwitcher,
   initial,
 }: {
   orgId: string;
   orgName: string;
   canSetRate: boolean;
   showSimulator: boolean;
+  /** Selector de empresa (solo se ve si el usuario pertenece a varias). */
+  orgSwitcher?: ReactNode;
   initial: DashboardData;
 }) {
   const supabase = useMemo(() => createClient(), []);
@@ -209,7 +212,11 @@ export function AdminDashboard({
           <h1 className="text-2xl font-bold">Panel de administración</h1>
           <p className="text-sm text-slate-600">{orgName}</p>
         </div>
-        <nav aria-label="Navegación del panel" className="flex items-center gap-4 text-sm">
+        <nav
+          aria-label="Navegación del panel"
+          className="flex flex-wrap items-center gap-2 text-sm"
+        >
+          {orgSwitcher}
           <a
             href="#alertas"
             data-testid="alert-counter"
@@ -222,29 +229,29 @@ export function AdminDashboard({
             {summary.label}
           </a>
           {showSimulator && (
-            <Link href="/admin/simulador" className="underline">
+            <ButtonLink href="/admin/simulador" size="sm">
               Simulador de ERP
-            </Link>
+            </ButtonLink>
           )}
           {canSetRate && (
-            <Link href="/admin/solicitudes" className="underline">
+            <ButtonLink href="/admin/solicitudes" size="sm">
               Solicitudes de acceso
-            </Link>
+            </ButtonLink>
           )}
           {canSetRate && (
-            <Link href="/admin/precios" className="underline">
+            <ButtonLink href="/admin/precios" size="sm">
               Precios y listas
-            </Link>
+            </ButtonLink>
           )}
           {canSetRate && (
-            <Link href="/admin/notificaciones" className="underline">
+            <ButtonLink href="/admin/notificaciones" size="sm">
               Avisos por WhatsApp
-            </Link>
+            </ButtonLink>
           )}
-          <Link href="/catalogo" className="underline">
+          <ButtonLink href="/catalogo" size="sm">
             Catálogo
-          </Link>
-          <SignOutButton className="underline" />
+          </ButtonLink>
+          <SignOutButton />
         </nav>
       </header>
 
