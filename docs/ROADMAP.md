@@ -381,13 +381,14 @@ Contexto (2026-12-01): tareas chicas que quitan riesgo mientras la Fase 19 esper
 
 - [x] **21.1** **Arreglar la intermitencia de `apps/web/e2e/idle.spec.ts`** (cookie de actividad del servidor: «una cookie de hace más de 5 minutos termina la sesión» y «también protege /admin y /carrito»). Falla cerca de 1 de cada 12 corridas y ya fallaba antes de la Fase 20: llega a `/login` sin `?motivo=inactividad`, o sea que el servidor no ve al usuario con sesión. Encontrar la causa (carrera entre el inicio de sesión y el `goto`, cookie que aún no se fijó, o un fallo real del proxy) y corregirla de raíz, no con reintentos. Criterio: 40 corridas seguidas del archivo sin fallar.
 - [x] **21.2** **El instalador del agente cifra `agent.yaml` solo.** `erp-agent service install` ofrece cifrar los secretos con DPAPI al instalar (`-encrypt-secrets`, y avisa si quedan en texto plano), para que no dependa de que alguien recuerde `config encrypt` en el comercio. Pruebas del comando y del script `test-windows-service.ps1` (instalar con cifrado y arrancar). Documentar en el README del agente y en `docs/saint-pilot.md`.
-- [ ] **21.3** *(opcional; mejor cuando el bot funcione con Meta real)* **«Repetir último pedido» en el bot de WhatsApp.** Botón en el menú que arma el carrito con las líneas del último pedido del cliente (solo SKU y cantidades; el precio y el crédito los decide la API al cotizar) y lo lleva al resumen para confirmar. Pruebas del motor, E2E con el simulador y mención en `docs/whatsapp-bot.md`.
+- [x] **21.3** *(diferida, decisión del 2026-12-01)* «Repetir último pedido» en el bot pasó al backlog posterior: conviene hacerla cuando el bot funcione con Meta real (la cuenta está restringida) para poder probarla de punta a punta.
 
 ### Gate 21
 - [ ] `idle.spec.ts` pasa 40 corridas seguidas (`--repeat-each=40`).
 - [ ] Un agente instalado con `-encrypt-secrets` arranca como servicio con `agent.yaml` cifrado (prueba real del servicio de Windows).
-- [ ] (si se hizo la 21.3) Un cliente repite su último pedido por el chat y se crea un pedido nuevo con los precios actuales.
+- [x] (21.3 diferida: no aplica a esta fase; ver el backlog posterior).
 
 ## Backlog posterior
+- **«Repetir último pedido» en el bot de WhatsApp** (antes 21.3): botón en el menú que arma el carrito con las líneas del último pedido del cliente (solo SKU y cantidades; precio y crédito los decide la API) y lo lleva al resumen para confirmar. Pruebas del motor, E2E con el simulador y mención en `docs/whatsapp-bot.md`. Hacerla cuando Meta libere la cuenta.
 - Varias claves públicas del agente a la vez; instalador del agente para el primer despliegue; confirmar la actualización del agente por sincronización completada.
 - Sincronizar precios por lista desde el agente; multicompañía en Odoo.
