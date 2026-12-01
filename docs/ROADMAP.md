@@ -333,7 +333,7 @@ Producto aparte del de avisos. **Decisiones al inicio de la fase** (una sola tan
 - [x] **18.2** Vínculo teléfono → cliente. (a) Un número registrado con consentimiento se vincula a su comprador y cliente B2B (con crédito). (b) **Consumidor final** (decisión del usuario, 2026-12-01): si la tienda lo permite (`allow_consumers`), un número desconocido se registra por el propio chat con solo su nombre; sus pedidos van al cliente genérico «consumidor final» del ERP, **sin crédito** y a **pagar en la tienda**, con nombre y teléfono en el pedido. Si la tienda no lo permite, el desconocido recibe una respuesta fija con el enlace a `/registro` y no se crea nada.
 - [x] **18.3** Motor de conversación **guiado, de preguntas cerradas** (botones y listas; poco o nada que escribir), con estado en base de datos: categorías → productos → cantidad por botones → resumen → confirmar; también buscar escribiendo un nombre. **El precio, el total y el crédito los decide siempre la API** (el bot no manda precios).
 - [x] **18.4** Respuestas con texto libre dentro de la ventana de 24 h y con plantilla fuera de ella; límites por teléfono (anti-abuso) y pasar a una persona.
-- [ ] **18.5** Panel: conversaciones y botón «tomar el control»; el simulador (`scripts/whatsapp-sim.mjs`) recibe y envía mensajes entrantes para las pruebas.
+- [x] **18.5** Panel: conversaciones y botón «tomar el control»; el simulador (`scripts/whatsapp-sim.mjs`) recibe y envía mensajes entrantes para las pruebas.
 - [ ] **18.6** E2E con el simulador y documentación `docs/whatsapp-bot.md`.
 
 ### Gate 18

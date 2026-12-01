@@ -13,3 +13,4 @@ export * from "./money";
 export * from "./pricing";
 export * from "./agent-release";
 export * from "./notifications";
+export * from "./whatsapp-bot";

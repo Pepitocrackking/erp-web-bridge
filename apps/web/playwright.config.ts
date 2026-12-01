@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -10,6 +11,10 @@ const WEB_PORT = 3100;
 const API_PORT = 3001;
 const BCV_SIM_PORT = 3999;
 const WHATSAPP_SIM_PORT = 3997;
+// Bot de WhatsApp: el simulador firma los mensajes entrantes con este secreto y la API los verifica con el mismo.
+// Se genera al azar en cada corrida (nunca hay un secreto literal en el repositorio); lo usa solo el proceso principal.
+const WHATSAPP_APP_SECRET = process.env.E2E_WHATSAPP_APP_SECRET ?? randomBytes(24).toString("hex");
+const WHATSAPP_VERIFY_TOKEN = randomBytes(12).toString("hex");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -34,6 +39,10 @@ export default defineConfig({
     {
       // Simulador de la Cloud API de WhatsApp (scripts/whatsapp-sim.mjs): nada sale a Meta.
       command: `node ../../scripts/whatsapp-sim.mjs --port ${WHATSAPP_SIM_PORT}`,
+      env: {
+        SIM_WEBHOOK_URL: `http://localhost:${API_PORT}/v1/webhooks/whatsapp`,
+        SIM_APP_SECRET: WHATSAPP_APP_SECRET,
+      },
       url: `http://127.0.0.1:${WHATSAPP_SIM_PORT}/__health`,
       reuseExistingServer: true,
       timeout: 30_000,
@@ -61,6 +70,9 @@ export default defineConfig({
         WHATSAPP_SCHEDULER: "true",
         WHATSAPP_CHECK_INTERVAL_SECONDS: "2",
         WHATSAPP_OFFLINE_AFTER_SECONDS: "60",
+        WHATSAPP_APP_SECRET,
+        WHATSAPP_VERIFY_TOKEN,
+        PUBLIC_WEB_URL: `http://localhost:${WEB_PORT}`,
       },
       url: `http://localhost:${API_PORT}/health`,
       reuseExistingServer: true,
