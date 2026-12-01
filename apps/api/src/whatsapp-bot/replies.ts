@@ -53,3 +53,8 @@ export function blockedReply(opts: {
       return `${opts.store.name} ya no recibe pedidos de público general por aquí. Habla con la tienda y una persona te ayuda${opts.registerUrl ? `, o regístrate en ${opts.registerUrl}/registro` : ""}.`;
   }
 }
+
+/** Se manda UNA vez cuando alguien escribe demasiado seguido (anti-abuso); lo que siga se descarta sin respuesta. */
+export function rateLimitReply(): string {
+  return "Estás escribiendo muy rápido 😅. Espera unos minutos y vuelve a escribirme, así te atiendo mejor.";
+}

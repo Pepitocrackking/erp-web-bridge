@@ -164,6 +164,11 @@ describe("loadConfig: WhatsApp", () => {
       botInline: true,
       appSecret: null,
       verifyToken: null,
+      botPhoneLimit: 30,
+      botPhoneWindowMinutes: 10,
+      botOutboundPerHour: 120,
+      reopenTemplate: "erp_bridge_reanudar_chat",
+      reopenLanguage: "es",
     });
   });
   it("WHATSAPP_APP_SECRET y WHATSAPP_VERIFY_TOKEN: el webhook solo se enciende con ambos bien formados", () => {

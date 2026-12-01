@@ -1,3 +1,5 @@
+import { CHAT_REOPEN_TEMPLATE } from "@erp-web-bridge/shared-types";
+
 export interface RateLimitConfig {
   /**
    * RATE_LIMIT_STORE: dónde se cuentan las peticiones. `memory` (por defecto): en el proceso, suficiente con una sola
@@ -80,6 +82,15 @@ export interface WhatsAppConfig {
    * Menos de 16 caracteres o vacío = verificación apagada (404).
    */
   verifyToken: string | null;
+  /** WHATSAPP_BOT_PHONE_LIMIT: mensajes que se atienden por teléfono dentro de la ventana; los de más se descartan. */
+  botPhoneLimit: number;
+  /** WHATSAPP_BOT_PHONE_WINDOW_MINUTES: ventana de ese límite. */
+  botPhoneWindowMinutes: number;
+  /** WHATSAPP_BOT_OUTBOUND_PER_HOUR: tope de mensajes que el bot envía a un mismo teléfono por hora (frena bucles y costo). */
+  botOutboundPerHour: number;
+  /** WHATSAPP_REOPEN_TEMPLATE / WHATSAPP_REOPEN_LANGUAGE: plantilla con la que el personal reabre una conversación fuera de las 24 h. */
+  reopenTemplate: string;
+  reopenLanguage: string;
 }
 
 /** Conexión a PostgreSQL: tamaño del pool y CA propia para el TLS del pooler de Supabase. */
@@ -251,6 +262,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       botInline: env.WHATSAPP_BOT_INLINE?.trim().toLowerCase() !== "false",
       appSecret: env.WHATSAPP_APP_SECRET?.trim() || null,
       verifyToken: parseVerifyToken(env.WHATSAPP_VERIFY_TOKEN),
+      botPhoneLimit: positiveInt(env.WHATSAPP_BOT_PHONE_LIMIT, 30),
+      botPhoneWindowMinutes: positiveInt(env.WHATSAPP_BOT_PHONE_WINDOW_MINUTES, 10),
+      botOutboundPerHour: positiveInt(env.WHATSAPP_BOT_OUTBOUND_PER_HOUR, 120),
+      reopenTemplate: env.WHATSAPP_REOPEN_TEMPLATE?.trim() || CHAT_REOPEN_TEMPLATE.defaultName,
+      reopenLanguage: env.WHATSAPP_REOPEN_LANGUAGE?.trim() || CHAT_REOPEN_TEMPLATE.defaultLanguage,
     },
   };
 }

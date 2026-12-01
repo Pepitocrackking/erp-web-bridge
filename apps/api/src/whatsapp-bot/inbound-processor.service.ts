@@ -14,7 +14,15 @@ import { loadConversation } from "./conversation/load-conversation";
 import { text, type Out } from "./conversation/out";
 import { PgCatalog } from "./conversation/pg-catalog";
 import type { Conversation, EngineOutput, HandoffReason, Who } from "./conversation/types";
-import { blockedReply, invalidNameReply, unknownReply, welcomeConsumerReply } from "./replies";
+import { OutboundSender, type SendPassResult } from "./outbound-sender.service";
+import {
+  blockedReply,
+  invalidNameReply,
+  rateLimitReply,
+  unknownReply,
+  welcomeConsumerReply,
+} from "./replies";
+import { inboundVerdict } from "./send-policy";
 
 /** Estado que solo vive en la base: se le pidió el nombre a un desconocido y se espera su respuesta. */
 const REGISTER_STATE = "register";
@@ -28,6 +36,9 @@ const LOOP_MS = 2000;
 
 interface InboundRow {
   id: string;
+  /** bigint de Postgres: llega como texto. */
+  seq: string;
+  phone_number_id: string;
   wa_message_id: string;
   msg_type: string;
   payload: unknown;
@@ -70,6 +81,7 @@ export class InboundProcessor implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly db: DatabaseService,
     private readonly contacts: ContactsService,
+    private readonly sender: OutboundSender,
     catalog: PgCatalog,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {
@@ -101,11 +113,18 @@ export class InboundProcessor implements OnModuleInit, OnModuleDestroy {
     this.running = true;
     try {
       await this.run();
+      await this.sender.run();
     } catch (err) {
       this.log.error(`Procesador del bot: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       this.running = false;
     }
+  }
+
+  /** Una pasada completa del bot: contesta lo entrante y envía lo pendiente (lo que llama el tick). */
+  async tick(): Promise<ProcessResult & { outbound: SendPassResult }> {
+    const inbound = await this.run();
+    return { ...inbound, outbound: await this.sender.run() };
   }
 
   async run(): Promise<ProcessResult> {
@@ -192,7 +211,7 @@ export class InboundProcessor implements OnModuleInit, OnModuleDestroy {
               SELECT id FROM public.whatsapp_inbound
                WHERE org_id = $1 AND from_phone = $2 AND status = 'pending'
                ORDER BY seq LIMIT 1 FOR UPDATE SKIP LOCKED)
-            RETURNING id, wa_message_id, msg_type, payload, received_at, sent_at`,
+            RETURNING id, seq, phone_number_id, wa_message_id, msg_type, payload, received_at, sent_at`,
           [orgId, phone],
         )
       ).rows[0];
@@ -233,6 +252,30 @@ export class InboundProcessor implements OnModuleInit, OnModuleDestroy {
     ).rows[0]!;
     const incoming = toIncoming(msg.msg_type, msg.payload);
     if (incoming === null) return null; // reacciones y avisos del sistema: no se contestan
+
+    // Anti-abuso por teléfono: pasado el límite, un solo aviso y después silencio. Se cuenta por orden de llegada
+    // (no por la hora actual): reintentar este mismo mensaje da siempre el mismo veredicto.
+    const w = this.config.whatsapp;
+    const recent = (
+      await this.db.pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM public.whatsapp_inbound
+          WHERE org_id = $1 AND from_phone = $2 AND seq <= $3
+            AND received_at > $4::timestamptz - make_interval(mins => $5)`,
+        [orgId, phone, msg.seq, msg.received_at, w.botPhoneWindowMinutes],
+      )
+    ).rows[0]!.n;
+    const verdict = inboundVerdict(recent, w.botPhoneLimit);
+    if (verdict === "drop") return null;
+    if (verdict === "warn") {
+      const conversation = loadConversation(
+        row.state === REGISTER_STATE ? { ...row, state: "menu" } : row,
+      );
+      return {
+        conversation,
+        rawState: row.state === REGISTER_STATE ? REGISTER_STATE : undefined,
+        out: conversation.mode === "human" ? [] : [text(rateLimitReply())],
+      };
+    }
     return this.decide(orgId, phone, row, incoming, msg.wa_message_id);
   }
 
@@ -281,10 +324,10 @@ export class InboundProcessor implements OnModuleInit, OnModuleDestroy {
         );
         for (const [seq, out] of decision.out.entries()) {
           await client.query(
-            `INSERT INTO public.whatsapp_outbound (org_id, phone, inbound_id, seq, kind, body)
-             VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+            `INSERT INTO public.whatsapp_outbound (org_id, phone, inbound_id, seq, kind, body, phone_number_id)
+             VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
              ON CONFLICT (inbound_id, seq) DO NOTHING`,
-            [orgId, phone, msg.id, seq, out.kind, JSON.stringify(out)],
+            [orgId, phone, msg.id, seq, out.kind, JSON.stringify(out), msg.phone_number_id],
           );
         }
       }

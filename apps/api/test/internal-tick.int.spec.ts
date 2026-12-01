@@ -117,7 +117,11 @@ describe("endpoints internos /v1/internal/tick/* (Postgres real)", () => {
   describe("con el secreto correcto", () => {
     it("whatsapp (el bot) responde 200 con cuántos mensajes atendió", async () => {
       const res = await post(app, "whatsapp", SECRET).expect(200);
-      expect(res.body).toEqual({ processed: expect.any(Number), failed: expect.any(Number) });
+      expect(res.body).toEqual({
+        processed: expect.any(Number),
+        failed: expect.any(Number),
+        outbound: { sent: 0, failed: 0, retried: 0, dropped: 0 },
+      });
     });
 
     it("alerts y notifications responden 200 con su resumen", async () => {

@@ -233,3 +233,19 @@ export const notificationProviderStatusSchema = z.object({
   host: z.string(),
 });
 export type NotificationProviderStatus = z.infer<typeof notificationProviderStatusSchema>;
+
+// ---- Conversación del bot (Fase 18) -----------------------------------------------------------------------------
+
+/**
+ * Plantilla con la que una persona de la tienda reabre una conversación cuando ya pasaron las 24 h desde el último
+ * mensaje del cliente (fuera de esa ventana WhatsApp solo admite plantillas). No es un aviso de un evento: no está en
+ * {@link NOTIFICATION_TEMPLATES}, pero se crea y se aprueba en Meta igual (`scripts/whatsapp-create-templates.cjs`).
+ */
+export const CHAT_REOPEN_TEMPLATE = {
+  key: "chat_reopen",
+  label: "Reabrir la conversación (fuera de la ventana de 24 h)",
+  defaultName: "erp_bridge_reanudar_chat",
+  defaultLanguage: "es",
+  params: ["comercio"],
+  body: "Tienes un mensaje nuevo de {{1}}. Responde a este mensaje para continuar la conversación.",
+} as const;
