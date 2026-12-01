@@ -18,6 +18,7 @@ import { ApiExcludeController } from "@nestjs/swagger";
 import { SkipThrottle } from "@nestjs/throttler";
 import { APP_CONFIG, type AppConfig } from "../config";
 import { InboundProcessor } from "./inbound-processor.service";
+import { DeliveryStatusService } from "./delivery-status";
 import { InboundService } from "./inbound.service";
 import { verifySignature } from "./signature";
 import { extractInboundMessages } from "./webhook-payload";
@@ -56,6 +57,7 @@ export class WhatsAppWebhookController {
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly inbound: InboundService,
+    private readonly delivery: DeliveryStatusService,
     private readonly processor: InboundProcessor,
   ) {}
 
@@ -103,11 +105,13 @@ export class WhatsAppWebhookController {
       this.logger.warn("Webhook firmado con un cuerpo que no es de WhatsApp Business: se ignora");
       return { received: 0, duplicates: 0, ignored: 0 };
     }
-    for (const f of extracted.failedDeliveries) {
+    for (const u of extracted.statusUpdates) {
+      if (u.status !== "failed") continue;
       this.logger.warn(
-        `WhatsApp no pudo entregar un mensaje: código ${f.code ?? "?"} (${f.title ?? "sin motivo"})`,
+        `WhatsApp no pudo entregar un mensaje: código ${u.code ?? "?"} (${u.title ?? "sin motivo"})`,
       );
     }
+    await this.delivery.apply(extracted.statusUpdates);
     const result = await this.inbound.ingest(extracted.messages);
     // Contesta sin esperar al planificador; la respuesta a Meta no depende de ello.
     if (result.accepted > 0) void this.processor.kick();

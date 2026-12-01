@@ -200,6 +200,32 @@ describe("simulador de WhatsApp: conversación (texto libre, botones y mensajes 
     assert.equal((await inbound({ phoneNumberId: PN, from: "584141234567" })).status, 400);
   });
 
+  const status = (b) =>
+    fetch(`${base}/__status`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then(async (r) => ({ status: r.status, json: await r.json() }));
+
+  it("__status emite un estado de entrega firmado, con el error de Meta si falló", async () => {
+    const { createHmac } = await import("node:crypto");
+    await inbound({ phoneNumberId: PN, from: "584141234567", text: "hola" }); // abre la ventana de 24 h
+    received.length = 0;
+    const id = (await (await send(text("584141234567", "hola"))).json()).messages[0].id;
+    const r = await status({ id, status: "failed", code: 131031, title: "Business Account locked" });
+    assert.equal(r.status, 200);
+    assert.equal(received.length, 1);
+    assert.equal(received[0].signature, "sha256=" + createHmac("sha256", SECRET).update(received[0].body).digest("hex"));
+    const value = JSON.parse(received[0].body).entry[0].changes[0].value;
+    assert.equal(value.metadata.phone_number_id, PN);
+    assert.equal(value.statuses[0].id, id);
+    assert.equal(value.statuses[0].status, "failed");
+    assert.deepEqual(value.statuses[0].errors, [{ code: 131031, title: "Business Account locked" }]);
+    await status({ id, status: "read" });
+    assert.equal(JSON.parse(received[1].body).entry[0].changes[0].value.statuses[0].errors, undefined);
+  });
+
+  it("__status valida lo que recibe", async () => {
+    assert.equal((await status({ status: "read" })).status, 400);
+    assert.equal((await status({ id: "wamid.X", status: "inventado" })).status, 400);
+  });
+
   it("sin webhook ni secreto no puede emitir entrantes (409)", async () => {
     const bare = await startSimulator({ port: 0, webhookUrl: null, appSecret: null });
     const r = await fetch(`http://127.0.0.1:${bare.port}/__inbound`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phoneNumberId: PN, from: "584141234567", text: "x" }) });

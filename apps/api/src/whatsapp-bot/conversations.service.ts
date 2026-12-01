@@ -147,8 +147,12 @@ export class ConversationsService {
       status: string;
       via_template: boolean;
       error_detail: string | null;
+      delivery_status: "failed" | "delivered" | "read" | null;
+      delivery_code: number | null;
+      delivery_title: string | null;
     }>(
-      `SELECT id::text, created_at AS at, body, author, status, via_template, error_detail
+      `SELECT id::text, created_at AS at, body, author, status, via_template, error_detail,
+              delivery_status, delivery_code, delivery_title
          FROM public.whatsapp_outbound
         WHERE org_id = $1 AND phone = $2 ORDER BY id DESC LIMIT $3`,
       [orgId, phone, THREAD_LIMIT],
@@ -161,6 +165,8 @@ export class ConversationsService {
         at: m.at.toISOString(),
         text: describeInbound(m.msg_type, m.payload),
         status: null,
+        delivery: null,
+        deliveryError: null,
         viaTemplate: false,
         error: null,
       })),
@@ -171,6 +177,11 @@ export class ConversationsService {
         at: m.at.toISOString(),
         text: describeOut(m.body),
         status: m.status,
+        delivery: m.status === "sent" ? (m.delivery_status ?? "sent") : null,
+        deliveryError:
+          m.status === "sent" && m.delivery_status === "failed"
+            ? `${m.delivery_code ?? "?"}: ${m.delivery_title ?? "sin motivo"}`
+            : null,
         viaTemplate: m.via_template,
         error: m.error_detail,
       })),

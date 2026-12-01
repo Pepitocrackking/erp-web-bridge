@@ -22,6 +22,14 @@ export const STATUS_LABEL: Record<string, string> = {
   skipped: "Omitido por el límite",
 };
 
+/** Lo que Meta dice de la entrega de un mensaje del bot o de la tienda (✓ salió, ✓✓ llegó, leído, no se pudo entregar). */
+export const DELIVERY_LABEL: Record<string, string> = {
+  sent: "✓ enviado",
+  delivered: "✓✓ entregado",
+  read: "✓✓ leído",
+  failed: "⚠ no se entregó",
+};
+
 /** Etiqueta del contacto: su nombre, o el teléfono si aún no se sabe quién es. */
 export function contactLabel(c: Pick<ConversationSummary, "name" | "phone">): string {
   return c.name ?? c.phone;
