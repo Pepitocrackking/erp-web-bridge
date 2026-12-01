@@ -42,12 +42,35 @@ export class ApiKeyGuard implements CanActivate {
       throw new UnauthorizedException(DENIED);
     }
     const hash = hashApiKey(header);
-    const { rows } = await this.db.pool.query<{ id: string; slug: string; api_key_hash: string }>(
-      "SELECT id, slug, api_key_hash FROM public.organizations WHERE api_key_hash = $1 AND is_active",
+    // Vale la clave actual o, durante el plazo de una rotación (Fase 20.5), la anterior.
+    const { rows } = await this.db.pool.query<{
+      id: string;
+      slug: string;
+      matched: string;
+      is_previous: boolean;
+    }>(
+      `SELECT id, slug,
+              CASE WHEN api_key_hash = $1 THEN api_key_hash ELSE api_key_hash_previous END AS matched,
+              (api_key_hash <> $1) AS is_previous
+         FROM public.organizations
+        WHERE is_active
+          AND (api_key_hash = $1
+               OR (api_key_hash_previous = $1 AND api_key_previous_expires_at > now()))`,
       [hash],
     );
     const org = rows[0];
-    if (!org || !hashesEqual(org.api_key_hash, hash)) throw new UnauthorizedException(DENIED);
+    if (!org || !hashesEqual(org.matched, hash)) throw new UnauthorizedException(DENIED);
+    if (org.is_previous) {
+      // Para saber si el agente ya migró a la clave nueva. A lo más una escritura por minuto.
+      void this.db.pool
+        .query(
+          `UPDATE public.organizations SET api_key_previous_last_used_at = now()
+            WHERE id = $1 AND (api_key_previous_last_used_at IS NULL
+                               OR api_key_previous_last_used_at < now() - interval '1 minute')`,
+          [org.id],
+        )
+        .catch(() => undefined);
+    }
     req.agent = { orgId: org.id, slug: org.slug };
     return true;
   }

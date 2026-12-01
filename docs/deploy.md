@@ -91,7 +91,7 @@ values ('Mi Cliente C.A.', 'mi-cliente', 'saint',
 - [ ] `/login` **no** muestra «Entrar como Administrador Demo».
 - [ ] `https://api.tudominio.com/docs` responde 404 si pusiste `DOCS_ENABLED=false`.
 - [ ] Un agente real aparece «Conectado» en el panel y la primera sincronización llena el catálogo.
-- [ ] Rotación de claves: para cambiar la clave de un agente, actualiza `api_key_hash` con el hash de la nueva y cambia `api.api_key` en `agent.yaml`.
+- [ ] Rotación de claves: `node scripts/agent-key.mjs rotate --org <slug> --out clave.txt` (la anterior sigue valiendo un plazo, así el agente no se corta). Guía completa en [secrets.md](secrets.md#rotar-claves-y-tokens-fase-205).
 - [ ] Copias de seguridad de la base: activa las de Supabase (backups diarios; Point-in-Time Recovery en planes de pago).
 
 ## Verificación realizada en local
