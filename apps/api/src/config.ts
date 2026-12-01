@@ -115,6 +115,11 @@ export interface AppConfig {
   notify: NotifyConfig;
   bcv: BcvConfig;
   whatsapp: WhatsAppConfig;
+  /**
+   * PUBLIC_WEB_URL: dirección pública de la web (sin «/» final). El bot la usa para dar el enlace de registro a quien
+   * escribe sin estar registrado. Vacía = el bot no da enlace. https, o http hacia localhost.
+   */
+  publicWebUrl: string | null;
 }
 
 /** Entero positivo de una variable de entorno; cualquier otra cosa cae al valor por defecto. */
@@ -222,6 +227,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       checkIntervalSeconds: positiveInt(env.BCV_CHECK_INTERVAL_SECONDS, 60),
       schedulerEnabled: env.BCV_SCHEDULER?.trim().toLowerCase() !== "false",
     },
+    publicWebUrl:
+      parseSourceUrl("PUBLIC_WEB_URL", env.PUBLIC_WEB_URL, null)?.replace(/\/+$/, "") ?? null,
     whatsapp: {
       baseUrl: parseSourceUrl(
         "WHATSAPP_API_BASE",

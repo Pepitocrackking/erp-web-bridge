@@ -174,6 +174,16 @@ describe("loadConfig: WhatsApp", () => {
       "a".repeat(16),
     );
   });
+  it("PUBLIC_WEB_URL: sin barra final, https (o localhost) y una URL mal escrita detiene el arranque", () => {
+    expect(loadConfig({}).publicWebUrl).toBeNull();
+    expect(loadConfig({ PUBLIC_WEB_URL: "https://tienda.example.com/" }).publicWebUrl).toBe(
+      "https://tienda.example.com",
+    );
+    expect(loadConfig({ PUBLIC_WEB_URL: "http://localhost:3100" }).publicWebUrl).toBe(
+      "http://localhost:3100",
+    );
+    expect(() => loadConfig({ PUBLIC_WEB_URL: "http://tienda.example.com" })).toThrow(/https/);
+  });
   it("las credenciales salen solo del entorno y se recortan", () => {
     const w = loadConfig({
       WHATSAPP_PHONE_NUMBER_ID: " 123 ",
