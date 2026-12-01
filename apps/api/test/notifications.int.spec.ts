@@ -345,6 +345,152 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
     });
   });
 
+  describe("el bot pasa una conversación a una persona (Fase 20.2)", () => {
+    const CLIENT_PHONE = BUYER_PHONE;
+    const converse = () =>
+      pool.query(
+        `INSERT INTO public.whatsapp_conversations (org_id, phone) VALUES ($1, $2)
+           ON CONFLICT (org_id, phone) DO NOTHING`,
+        [t.orgId, CLIENT_PHONE],
+      );
+    /** Lo mismo que hace el procesador del bot al traspasar. */
+    const botHandoff = (reason: string) =>
+      pool.query(
+        `UPDATE public.whatsapp_conversations
+            SET mode = 'human', handoff_reason = $3, handoff_at = clock_timestamp()
+          WHERE org_id = $1 AND phone = $2`,
+        [t.orgId, CLIENT_PHONE, reason],
+      );
+    const handoffEvents = async () =>
+      (
+        await pool.query(
+          `SELECT type, payload FROM public.notification_events WHERE org_id = $1 AND type = 'conversation_handoff'`,
+          [t.orgId],
+        )
+      ).rows;
+
+    it("avisa al personal con el nombre del cliente y el motivo, una sola vez", async () => {
+      await enable();
+      await addStaff();
+      await addBuyer(CLIENT_PHONE);
+      await converse();
+      await botHandoff("requested");
+
+      expect(await handoffEvents()).toHaveLength(1);
+      const r = await service.run();
+      expect(r).toMatchObject({ events: 1, queued: 1, sent: 1, failed: 0 });
+      expect(notifier.sent).toHaveLength(1);
+      expect(notifier.sent[0]).toMatchObject({
+        to: STAFF_PHONE,
+        template: "erp_bridge_conversacion_asesor",
+        language: "es",
+        params: ["Bodega Uno", "pidió hablar con una persona"],
+      });
+      // Otra pasada no repite el aviso.
+      expect(await service.run()).toMatchObject({ events: 0, sent: 0 });
+      expect(notifier.sent).toHaveLength(1);
+    });
+
+    it("si no se sabe quién es, el aviso lleva el teléfono; cada motivo tiene su frase", async () => {
+      await enable();
+      await addStaff();
+      await converse();
+      await botHandoff("credit");
+      await service.run();
+      expect(notifier.sent[0]!.params).toEqual([
+        CLIENT_PHONE,
+        "su pedido supera el crédito disponible",
+      ]);
+    });
+
+    it("un consumidor final registrado se muestra con su nombre", async () => {
+      await enable();
+      await addStaff();
+      await converse();
+      await pool.query(
+        `INSERT INTO public.whatsapp_consumers (org_id, phone, display_name, customer_id)
+         VALUES ($1, $2, 'María Pérez', $3)`,
+        [t.orgId, CLIENT_PHONE, customer.customerId],
+      );
+      await botHandoff("misses");
+      await service.run();
+      expect(notifier.sent[0]!.params).toEqual([
+        "María Pérez",
+        "el asistente no entendió sus mensajes",
+      ]);
+    });
+
+    it("cuando una persona toma el control o lo devuelve, NO se avisa de lo que hizo ella", async () => {
+      await enable();
+      await addStaff();
+      await converse();
+      await pool.query(
+        `UPDATE public.whatsapp_conversations
+            SET mode = 'human', taken_by = $3, handoff_at = coalesce(handoff_at, now())
+          WHERE org_id = $1 AND phone = $2`,
+        [t.orgId, CLIENT_PHONE, customer.userId],
+      );
+      await pool.query(
+        `UPDATE public.whatsapp_conversations
+            SET mode = 'bot', handoff_reason = NULL, handoff_at = NULL, taken_by = NULL
+          WHERE org_id = $1 AND phone = $2`,
+        [t.orgId, CLIENT_PHONE],
+      );
+      expect(await handoffEvents()).toHaveLength(0);
+    });
+
+    it("un traspaso nuevo después de devolverla al bot sí vuelve a avisar", async () => {
+      await enable();
+      await addStaff();
+      await converse();
+      await botHandoff("requested");
+      await pool.query(
+        `UPDATE public.whatsapp_conversations
+            SET mode = 'bot', handoff_reason = NULL, handoff_at = NULL, taken_by = NULL
+          WHERE org_id = $1 AND phone = $2`,
+        [t.orgId, CLIENT_PHONE],
+      );
+      await botHandoff("requested");
+      expect(await handoffEvents()).toHaveLength(2);
+      await service.run(); // no dejar eventos pendientes para la prueba siguiente
+    });
+
+    it("con los avisos apagados no se anota nada; sin personal con consentimiento no sale nada", async () => {
+      await converse();
+      await botHandoff("requested");
+      expect(await handoffEvents()).toHaveLength(0);
+      await service.run();
+
+      await enable();
+      await pool.query(
+        `UPDATE public.whatsapp_conversations SET mode = 'bot', handoff_reason = NULL, handoff_at = NULL
+          WHERE org_id = $1`,
+        [t.orgId],
+      );
+      await botHandoff("blocked");
+      expect(await handoffEvents()).toHaveLength(1);
+      expect(await service.run()).toMatchObject({ events: 1, queued: 0, sent: 0 });
+      expect(notifier.sent).toHaveLength(0);
+    });
+
+    it("no avisa a otra organización ni a una plantilla apagada", async () => {
+      await enable();
+      const other = await createTenant(pool);
+      orgs.push(other.orgId);
+      await addStaff(STAFF_PHONE2, other.orgId);
+      await pool.query(
+        `INSERT INTO public.notification_templates (org_id, template_key, enabled, template_name, language)
+         VALUES ($1, 'conversation_handoff_staff', false, 'erp_bridge_conversacion_asesor', 'es')`,
+        [t.orgId],
+      );
+      await addStaff();
+      await converse();
+      await botHandoff("requested");
+      await service.run();
+      expect(notifier.sent).toHaveLength(0);
+    });
+  });
+
   describe("agente sin conexión", () => {
     const heartbeatAgo = (seconds: number) =>
       pool.query(

@@ -22,6 +22,7 @@ const PHONE_OK = `+58414200${SUFFIX}`;
 const PHONE_POOR = `+58414300${SUFFIX}`;
 const PHONE_STRANGER = `+58414400${SUFFIX}`;
 const PHONE_CONSUMER = `+58414500${SUFFIX}`;
+const PHONE_STAFF = `+58414600${SUFFIX}`;
 const PN_A = `9910${SUFFIX}00001`;
 const PN_B = `9920${SUFFIX}00001`;
 
@@ -241,7 +242,16 @@ test.describe.serial("Gate 18: pedir por WhatsApp (simulador)", () => {
     expect(payloads).not.toMatch(/price|precio|usd|total/i);
   });
 
-  test("sin crédito suficiente no se crea el pedido y la conversación pasa a una persona", async () => {
+  test("sin crédito suficiente no se crea el pedido, la conversación pasa a una persona y la tienda recibe el aviso (20.2)", async () => {
+    // Avisos activados y un miembro del personal con consentimiento: recibirá el aviso del traspaso.
+    psql(
+      `insert into public.notification_settings (org_id, enabled) values ('${orgA}', true)
+       on conflict (org_id) do update set enabled = true`,
+    );
+    psql(
+      `insert into public.notification_recipients (org_id, kind, label, phone, consent_source)
+       values ('${orgA}', 'staff', 'Gerente', '${PHONE_STAFF}', 'admin')`,
+    );
     await say(PN_A, PHONE_POOR, { text: "hola" });
     await say(PN_A, PHONE_POOR, { button: "menu:order" });
     await say(PN_A, PHONE_POOR, { list: "cat:Aceites" });
@@ -256,6 +266,18 @@ test.describe.serial("Gate 18: pedir por WhatsApp (simulador)", () => {
         `select mode || '/' || handoff_reason from public.whatsapp_conversations where org_id = '${orgA}' and phone = '${PHONE_POOR}'`,
       ),
     ).toBe("human/credit");
+
+    // El personal recibe la plantilla con el cliente y el motivo (el tick de avisos corre cada pocos segundos).
+    await expect
+      .poll(async () => (await sentTo(PHONE_STAFF)).length, { timeout: 30_000 })
+      .toBeGreaterThan(0);
+    const aviso = (await sentTo(PHONE_STAFF))[0]!;
+    expect(aviso.template).toBe("erp_bridge_conversacion_asesor");
+    expect(aviso.text).toContain("Bodega " + PHONE_POOR.slice(-10));
+    expect(aviso.text).toContain("su pedido supera el crédito disponible");
+    // Una sola vez, aunque el cliente siga escribiendo mientras lo atiende una persona.
+    await say(PN_A, PHONE_POOR, { text: "¿hay alguien?" });
+    expect((await sentTo(PHONE_STAFF)).length).toBe(1);
   });
 
   test("un número desconocido recibe solo la respuesta fija y no se crea nada ni se le avisa después", async () => {

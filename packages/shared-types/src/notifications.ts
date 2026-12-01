@@ -16,6 +16,7 @@ export const NOTIFICATION_EVENTS = [
   "order_rejected",
   "access_approved",
   "agent_offline",
+  "conversation_handoff",
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 
@@ -113,7 +114,25 @@ export const NOTIFICATION_TEMPLATES = [
     params: ["comercio", "minutos"],
     body: "El agente local de {{1}} no da señales desde hace {{2}} min. El catálogo muestra el último estado válido.",
   },
+  {
+    key: "conversation_handoff_staff",
+    event: "conversation_handoff",
+    audience: "staff",
+    label: "Un cliente necesita a una persona en el chat (al personal)",
+    defaultName: "erp_bridge_conversacion_asesor",
+    defaultLanguage: "es",
+    params: ["cliente", "motivo"],
+    body: "Un cliente necesita que una persona lo atienda por WhatsApp. Cliente: {{1}}. Motivo: {{2}}. Entra a Conversaciones en el panel de administración para atenderlo.",
+  },
 ] as const satisfies readonly NotificationTemplateSpec[];
+
+/** Por qué el bot pasó una conversación a una persona, en palabras para el aviso (sin tecnicismos). */
+export const HANDOFF_REASON_TEXT: Record<string, string> = {
+  requested: "pidió hablar con una persona",
+  misses: "el asistente no entendió sus mensajes",
+  credit: "su pedido supera el crédito disponible",
+  blocked: "no se pudo identificar su número",
+};
 
 export type NotificationTemplateKey = (typeof NOTIFICATION_TEMPLATES)[number]["key"];
 

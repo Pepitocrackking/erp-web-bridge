@@ -34,6 +34,7 @@ export const SIM_TEMPLATES = {
   erp_bridge_pedido_rechazado: "No pudimos procesar tu pedido {{1}}. El comercio se pondrá en contacto contigo.",
   erp_bridge_pedido_error: "Atención: el ERP rechazó un pedido. Número de pedido: {{2}}. Cliente: {{1}}. Motivo del rechazo: {{3}}. Revisa el pedido y reintenta desde el panel de administración.",
   erp_bridge_acceso_aprobado: "Tu acceso a {{1}} fue aprobado. Ya puedes hacer tus pedidos.",
+  erp_bridge_conversacion_asesor: "Un cliente necesita que una persona lo atienda por WhatsApp. Cliente: {{1}}. Motivo: {{2}}. Entra a Conversaciones en el panel de administración para atenderlo.",
   erp_bridge_agente_sin_conexion: "El agente local de {{1}} no da señales desde hace {{2}} min. El catálogo muestra el último estado válido.",
   erp_bridge_reanudar_chat: "Tienes un mensaje nuevo de {{1}}. Responde a este mensaje para continuar la conversación.",
 };
