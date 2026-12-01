@@ -22,13 +22,12 @@ const nextConfig = {
       {
         // Endurecimiento en todas las páginas: sin adivinar tipos de contenido, sin poder enmarcar la
         // app (clickjacking), sin filtrar la URL completa a otros sitios y sin permisos de hardware.
-        // HSTS lo pone el proxy HTTPS de delante (docs/deploy.md). Una CSP completa con nonces queda
-        // en el backlog: hoy solo se restringe quién puede enmarcar la app.
+        // HSTS lo pone el proxy HTTPS de delante (docs/deploy.md). La CSP (con nonce por petición) la
+        // fija proxy.ts: aquí no puede haber una estática.
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
             key: "Permissions-Policy",

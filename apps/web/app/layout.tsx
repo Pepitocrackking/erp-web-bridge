@@ -1,5 +1,6 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { UiProvider } from "../components/ui";
 import { IdleGuard } from "./idle-guard";
@@ -18,7 +19,10 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // El nonce de la CSP cambia en cada petición: las páginas se generan en cada visita (no se prerrenderizan), si no
+  // llevarían un nonce viejo y el navegador bloquearía sus scripts. Ver lib/csp.ts.
+  await connection();
   return (
     <html lang="es">
       <body>
