@@ -13,6 +13,7 @@ Cloud API de Meta: nada sale a internet.
 | Pedido rechazado por el ERP | el comprador (sin detalles internos) y el personal (con el motivo) | `erp_bridge_pedido_rechazado`, `erp_bridge_pedido_error` |
 | Acceso aprobado | solo quien pidió el acceso (si dio su teléfono y su consentimiento al pedirlo) | `erp_bridge_acceso_aprobado` |
 | Agente sin conexión | el personal, **una vez por caída** | `erp_bridge_agente_sin_conexion` |
+| El bot pasa un chat a una persona | el personal, **una vez por traspaso** | `erp_bridge_conversacion_asesor` |
 
 El texto de cada plantilla (los `{{n}}` son los datos que se rellenan) está en `packages/shared-types/src/notifications.ts` y
 se muestra en `/admin/notificaciones`: es lo que hay que crear y enviar a aprobar en Meta.

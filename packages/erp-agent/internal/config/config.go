@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/secret"
 )
 
 // Config es la configuración completa del agente.
@@ -173,10 +175,44 @@ func Parse(data []byte, getenv func(string) string) (*Config, error) {
 	if v := getenv("ERP_AGENT_SAINT_DSN"); v != "" {
 		cfg.ERP.Saint.DSN = v
 	}
+	if err := cfg.revealSecrets(); err != nil {
+		return nil, err
+	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 	return &cfg, nil
+}
+
+// SecretPaths son los valores del YAML que `erp-agent config encrypt` protege con DPAPI: la
+// x-api-key y lo que lleva credenciales de cada ERP. Una ruta es la cadena de claves del YAML.
+var SecretPaths = [][]string{
+	{"api", "api_key"},
+	{"erp", "saint", "dsn"},
+	{"erp", "odoo", "password"},
+	{"erp", "chrystal", "dsn"},
+}
+
+// revealSecrets descifra los valores que llevan el prefijo "dpapi:" (el entorno ya los pisó si
+// estaba definido, así que un valor cifrado para otro equipo no estorba cuando hay variable).
+func (c *Config) revealSecrets() error {
+	fields := []struct {
+		name string
+		p    *string
+	}{
+		{"api.api_key", &c.API.APIKey},
+		{"erp.saint.dsn", &c.ERP.Saint.DSN},
+		{"erp.odoo.password", &c.ERP.Odoo.Password},
+		{"erp.chrystal.dsn", &c.ERP.Chrystal.DSN},
+	}
+	for _, f := range fields {
+		plain, err := secret.Reveal(*f.p)
+		if err != nil {
+			return fmt.Errorf("config: %s: %w", f.name, err)
+		}
+		*f.p = plain
+	}
+	return nil
 }
 
 // Validate reúne TODOS los problemas en un solo error.

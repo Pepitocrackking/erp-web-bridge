@@ -207,7 +207,9 @@ function parseSourceUrl(
 /** Valores por defecto: la base y el secreto de la pila local de `supabase start`. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
-    databaseUrl: env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+    // Por defecto, el rol de mínimos privilegios de la API (migración ..0900); la contraseña local la pone el seed.
+    databaseUrl:
+      env.DATABASE_URL ?? "postgresql://erp_api:erp_api_local_dev@127.0.0.1:54322/postgres",
     internal: { tickSecret: parseTickSecret(env.INTERNAL_TICK_SECRET) },
     database: {
       max: positiveInt(env.DATABASE_POOL_MAX, 10),

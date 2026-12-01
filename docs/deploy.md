@@ -10,6 +10,20 @@ comercio:  erp-agent ──HTTPS──▶  API (contenedor)  ──▶  Supabase
 
 > **Qué está probado y qué no.** Las imágenes, el `docker-compose.prod.yml` y la configuración se probaron en local contra la pila de Supabase de desarrollo (ver «Verificación» al final). **El proyecto de Supabase en la nube (plan Free) sí se probó de verdad el 2026-11-30**: ver «Verificado contra Supabase en la nube» al final. **Lo que sigue sin probarse es el destino de los contenedores** (un VPS o servicio con HTTPS): la API y la web se corrieron en local apuntando a la nube.
 
+## Rol de base de datos de la API (mínimos privilegios)
+
+La API **no** conecta como `postgres` (dueño de todo): usa `erp_api`, que la migración `20261201000900_api_role.sql` crea **sin contraseña** (no puede entrar). Solo puede leer y escribir las tablas que usa, sin `DELETE` ni `TRUNCATE`; en `organizations` solo actualiza columnas de estado; no toca `auth`, `vault` ni `cron`, ni crea ni borra objetos. Una tabla nueva no es visible para la API hasta que una migración se lo conceda (una prueba lo vigila: `supabase/tests/api-role.test.mjs`).
+
+Puesta en marcha (una vez por proyecto; los secretos no se muestran):
+
+```
+node scripts/run-with-secrets.mjs -- node scripts/setup-api-role.mjs
+node scripts/run-with-secrets.mjs -- node scripts/vercel-env.mjs --project erp-web-bridge-api --secret-as DATABASE_URL=API_DATABASE_URL
+# y redesplegar la API
+```
+
+El primer comando pone una contraseña aleatoria a `erp_api`, guarda la cadena como `API_DATABASE_URL` en `~/.erp-bridge/secrets.env` y comprueba que no puede crear tablas ni leer usuarios. La cadena de **administrador** (`DATABASE_URL` en `secrets.env`) queda para las migraciones y los scripts. `--rotate` cambia la contraseña. Para volver atrás: cargar la cadena de administrador como `DATABASE_URL` de la API.
+
 ## 1. Proyecto de Supabase
 
 1. Crea un proyecto en [supabase.com](https://supabase.com) (región cercana a tus usuarios) y anota la **referencia** (`<ref>`).
@@ -34,7 +48,7 @@ comercio:  erp-agent ──HTTPS──▶  API (contenedor)  ──▶  Supabase
    | `https://<ref>.supabase.co/auth/v1` | `SUPABASE_JWT_ISSUER` |
    | Cadena de conexión del *connection pooler* (con la contraseña de la base) | `DATABASE_URL` |
 
-   **Nunca** pongas la clave `service_role` en la web ni en ningún `NEXT_PUBLIC_*`. La API conecta como `postgres` por `DATABASE_URL` y no la necesita.
+   **Nunca** pongas la clave `service_role` en la web ni en ningún `NEXT_PUBLIC_*`. La API conecta por `DATABASE_URL` con el rol `erp_api` (no como `postgres`) y no necesita la `service_role`. Ver «Rol de base de datos de la API» abajo.
 
    **TLS con el pooler (comprobado):** una `DATABASE_URL` sin `sslmode` conecta, pero el tramo de la API hasta Supabase va **sin cifrar**. Con `?sslmode=require` Node falla con `SELF_SIGNED_CERT_IN_CHAIN`, porque el pooler usa la CA privada de Supabase. Solución: descarga la raíz **Supabase Root 2021 CA** (Database → Settings → SSL Configuration; también viene en la cadena que sirve el pooler: `openssl s_client -starttls postgres -connect <host-del-pooler>:6543 -showcerts`, tercer certificado, vence en 2031), guárdala y pásala con `NODE_EXTRA_CA_CERTS=/ruta/supabase-ca.crt` (en el contenedor, como volumen de solo lectura) y añade `?sslmode=require` a la URL. El pooler en modo *transaction* (puerto 6543) es compatible: la API ejecuta todo dentro de transacciones. Los proyectos Free dan la conexión directa solo por IPv6: usa el pooler.
 
@@ -91,7 +105,7 @@ values ('Mi Cliente C.A.', 'mi-cliente', 'saint',
 - [ ] `/login` **no** muestra «Entrar como Administrador Demo».
 - [ ] `https://api.tudominio.com/docs` responde 404 si pusiste `DOCS_ENABLED=false`.
 - [ ] Un agente real aparece «Conectado» en el panel y la primera sincronización llena el catálogo.
-- [ ] Rotación de claves: para cambiar la clave de un agente, actualiza `api_key_hash` con el hash de la nueva y cambia `api.api_key` en `agent.yaml`.
+- [ ] Rotación de claves: `node scripts/agent-key.mjs rotate --org <slug> --out clave.txt` (la anterior sigue valiendo un plazo, así el agente no se corta). Guía completa en [secrets.md](secrets.md#rotar-claves-y-tokens-fase-205).
 - [ ] Copias de seguridad de la base: activa las de Supabase (backups diarios; Point-in-Time Recovery en planes de pago).
 
 ## Verificación realizada en local

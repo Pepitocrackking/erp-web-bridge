@@ -11,6 +11,7 @@
 //	erp-agent service install -config agent.yaml   # servicio de Windows (ver "erp-agent service")
 //	erp-agent validate -config agent.yaml           # valida el mapeo de Saint contra la base real (solo lee)
 //	erp-agent dry-run -config agent.yaml            # prueba en seco: lee y arma lotes sin enviar ni escribir nada
+//	erp-agent config encrypt -config agent.yaml     # cifra los secretos de agent.yaml con DPAPI (status | encrypt | decrypt)
 //
 // Cuando lo arranca el Service Control Manager de Windows, el mismo ejecutable
 // detecta que es un servicio y corre sin consola, con el log en archivo.
@@ -43,6 +44,8 @@ func run() int {
 			return validateCmd(os.Args[2:], os.Stdout, os.Stderr)
 		case "dry-run":
 			return dryRunCmd(os.Args[2:], os.Stdout, os.Stderr)
+		case "config":
+			return configCmd(os.Args[2:], os.Stdout, os.Stderr)
 		}
 	}
 

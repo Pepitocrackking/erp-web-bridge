@@ -7,6 +7,7 @@ import {
   idleTimeoutMs,
   isProtectedPath,
 } from "./lib/idle";
+import { buildCsp, cspHeaderName, makeNonce } from "./lib/csp";
 import { supabaseEnv } from "./lib/supabase/env";
 
 /**
@@ -15,14 +16,27 @@ import { supabaseEnv } from "./lib/supabase/env";
  */
 export async function proxy(request: NextRequest) {
   const { url, anonKey } = supabaseEnv();
-  let response = NextResponse.next({ request });
+  // CSP con un nonce nuevo por petición (Fase 20.3). Next lee el nonce de la CSP de la PETICIÓN y firma con él sus
+  // propios scripts; la misma política viaja en la respuesta para que el navegador la aplique.
+  const reportOnly = process.env.CSP_REPORT_ONLY === "true";
+  const csp = buildCsp({
+    nonce: makeNonce(),
+    supabaseUrl: url,
+    dev: process.env.NODE_ENV !== "production",
+  });
+  const passThrough = () => {
+    const headers = new Headers(request.headers);
+    headers.set(cspHeaderName(reportOnly), csp);
+    return NextResponse.next({ request: { headers } });
+  };
+  let response = passThrough();
 
   const supabase = createServerClient(url, anonKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookiesToSet, headers) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
+        response = passThrough();
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, options);
         }
@@ -79,6 +93,7 @@ export async function proxy(request: NextRequest) {
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
     return redirect;
   }
+  response.headers.set(cspHeaderName(reportOnly), csp);
   return response;
 }
 

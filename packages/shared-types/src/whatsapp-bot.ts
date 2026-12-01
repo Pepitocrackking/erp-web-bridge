@@ -48,6 +48,13 @@ export const threadMessageSchema = z.strictObject({
   text: z.string(),
   /** Estado del envío (solo salientes): pending, sending, sent, failed, expired, skipped. */
   status: z.string().nullable(),
+  /**
+   * Entrega según Meta (solo salientes ya enviados): sent (salió, aún sin aviso), delivered (✓✓), read (leído) o failed
+   * (Meta lo aceptó pero no pudo entregarlo).
+   */
+  delivery: z.enum(["sent", "delivered", "read", "failed"]).nullable(),
+  /** Si la entrega falló: el motivo que dio Meta (código y título). */
+  deliveryError: z.string().nullable(),
   /** Salió la plantilla de reapertura en lugar del contenido. */
   viaTemplate: z.boolean(),
   error: z.string().nullable(),

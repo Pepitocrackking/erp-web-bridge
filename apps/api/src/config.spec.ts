@@ -4,6 +4,8 @@ describe("loadConfig", () => {
   it("sin variables usa la base local de Supabase y límites por defecto", () => {
     const c = loadConfig({});
     expect(c.databaseUrl).toContain("127.0.0.1:54322");
+    // La API no conecta como `postgres` ni por defecto: usa el rol de mínimos privilegios (Fase 20.6).
+    expect(new URL(c.databaseUrl).username).toBe("erp_api");
     expect(c.rateLimit).toEqual({
       store: "memory",
       windowSeconds: 60,

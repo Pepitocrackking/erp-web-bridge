@@ -67,3 +67,46 @@ DNS_OVERRIDE="graph.facebook.com=<IP>" node scripts/run-with-secrets.mjs -- node
    generar el token**, genera el token con esos dos permisos y guárdalo en `secrets.env`. Si el envío dice *Viewer cannot access the provided Paid
    Message Account*, la cuenta no quedó realmente asignada al usuario del sistema: reasígnala (panel o `POST /<waba-id>/assigned_users`) y genera el
    token otra vez.
+
+## Rotar claves y tokens (Fase 20.5)
+
+Rotar es cambiar una clave por otra nueva **sin cortar el servicio**. Las claves nuevas se generan y se guardan en un archivo,
+nunca se muestran en pantalla ni pasan por un chat.
+
+### La x-api-key de un agente
+
+```
+node scripts/run-with-secrets.mjs -- node scripts/agent-key.mjs rotate --org <slug> --out clave-nueva.txt --grace 24h
+```
+
+1. **Rotar.** Genera una clave nueva (47 caracteres), la guarda en `clave-nueva.txt` (permiso solo del dueño; no sobreescribe) y la
+   pone como la actual. La clave **anterior sigue valiendo** durante el plazo (`--grace`: `30m`, `24h`, `7d`…; por defecto 24 h; máximo
+   30 días). Se guarda primero el archivo y después se rota: si el archivo no se puede escribir, no se toca nada.
+2. **En el comercio:** pon la clave nueva en `agent.yaml` (`api.api_key`), cífrala con `erp-agent config encrypt -config agent.yaml`
+   y reinicia el servicio (`erp-agent service stop` / `start`). Borra `clave-nueva.txt`.
+3. **Comprobar:** `node scripts/agent-key.mjs status --org <slug>` dice si la anterior sigue vigente y **cuándo la usó el agente
+   por última vez**. Si esa hora ya no avanza, el agente migró.
+4. **Cerrar:** `node scripts/agent-key.mjs revoke-previous --org <slug>` (o esperar a que venza el plazo).
+
+Si se sospecha que una clave **se filtró**: `rotate ... --grace 0` deja de valer la anterior **al instante** (el agente se queda
+sin conexión hasta que se actualice su `agent.yaml`; ten la clave nueva lista). Si ya hay una rotación en curso, el comando se
+niega (perdería la anterior de un agente que aún la usa); `--force` lo permite. El plazo y el estado viven en la base
+(`organizations.api_key_hash_previous` y compañía): nunca se guardan claves, solo sus hashes SHA-256.
+
+### El token de WhatsApp (`WHATSAPP_ACCESS_TOKEN`)
+
+El token de un usuario del sistema de Meta puede vencer o filtrarse. Para cambiarlo sin cortar los avisos ni el bot:
+
+1. En Meta (Configuración del negocio → Usuarios del sistema → `erp-bridge-whatsapp` → Generar token), con los permisos
+   `whatsapp_business_messaging` y `whatsapp_business_management` y **sin caducidad**. Copia el token nuevo.
+2. Escríbelo tú en `~/.erp-bridge/secrets.env` (reemplaza la línea `WHATSAPP_ACCESS_TOKEN=`). No lo pegues en el chat.
+3. Comprueba que sirve **antes** de cargarlo: `node scripts/run-with-secrets.mjs -- node scripts/whatsapp-check.cjs`
+   (debe decir `válido: true`, el tipo `SYSTEM_USER`, el vencimiento y las plantillas).
+4. Cárgalo en Vercel y redespliega la API:
+   `node scripts/run-with-secrets.mjs -- node scripts/vercel-env.mjs --project erp-web-bridge-api --secret WHATSAPP_ACCESS_TOKEN`
+   y `... vercel-deploy.mjs --project erp-web-bridge-api --root apps/api --framework none`.
+5. Prueba de punta a punta (un aviso o un mensaje al bot) y, solo entonces, **revoca el token viejo** en Meta.
+
+Lo mismo vale para `WHATSAPP_APP_SECRET` (se rota en Configuración de la app → Básica; al cambiarlo, los webhooks con el secreto
+viejo se rechazan con 401 hasta redesplegar: hazlo en un momento tranquilo) y para `INTERNAL_TICK_SECRET` (ver el planificador en
+`docs/STATE.md`).

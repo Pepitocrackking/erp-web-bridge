@@ -357,3 +357,33 @@ func TestChrystalRutaDelMapeoEsRelativaAlArchivo(t *testing.T) {
 		t.Fatalf("mapping_file = %q", c.ERP.Chrystal.MappingFile)
 	}
 }
+
+func TestParseSecretsProtectedByDPAPI(t *testing.T) {
+	noEnv := func(string) string { return "" }
+	yamlWith := func(key string) []byte {
+		return []byte("api:\n  url: https://api.ejemplo.test\n  api_key: " + key + "\nerp:\n  type: mock\n")
+	}
+
+	// Un valor cifrado ilegible (otro equipo, editado a mano) es un error que NOMBRA el campo, nunca una clave a medias.
+	_, err := Parse(yamlWith("dpapi:%%no-es-base64%%"), noEnv)
+	if err == nil || !strings.Contains(err.Error(), "api.api_key") {
+		t.Fatalf("un valor cifrado inválido debía fallar nombrando el campo, dio: %v", err)
+	}
+
+	// La variable de entorno tiene prioridad y evita descifrar (útil al mover el archivo a otro equipo).
+	cfg, err := Parse(yamlWith("dpapi:%%no-es-base64%%"), func(k string) string {
+		if k == "ERP_AGENT_API_KEY" {
+			return "clave-del-entorno"
+		}
+		return ""
+	})
+	if err != nil || cfg.API.APIKey != "clave-del-entorno" {
+		t.Fatalf("el entorno debía ganar: %v %v", cfg, err)
+	}
+
+	// Un valor en texto se carga igual que siempre.
+	cfg, err = Parse(yamlWith("erp_clave_normal"), noEnv)
+	if err != nil || cfg.API.APIKey != "erp_clave_normal" {
+		t.Fatalf("texto plano: %v %v", cfg, err)
+	}
+}

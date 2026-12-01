@@ -52,6 +52,7 @@ describe("plantillas de WhatsApp", () => {
     expect(audiences("order_rejected")).toEqual(["customer", "staff"]);
     expect(audiences("access_approved")).toEqual(["customer"]);
     expect(audiences("agent_offline")).toEqual(["staff"]);
+    expect(audiences("conversation_handoff")).toEqual(["staff"]);
   });
 
   it("templateSpec busca por clave y renderTemplateBody pone los parámetros", () => {

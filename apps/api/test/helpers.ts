@@ -7,8 +7,13 @@ import { loadConfig } from "../src/config";
 
 export const config = loadConfig();
 
+/** Administrador de la base local: solo para preparar y limpiar datos en las pruebas (la API usa `erp_api`). */
+export const ADMIN_DATABASE_URL =
+  process.env.TEST_ADMIN_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+
 export function newPool(): Pool {
-  return new Pool({ connectionString: config.databaseUrl, max: 4 });
+  // Las pruebas preparan y limpian datos como administrador; la API bajo prueba conecta como `erp_api` (config.databaseUrl).
+  return new Pool({ connectionString: ADMIN_DATABASE_URL, max: 4 });
 }
 
 export interface TestTenant {

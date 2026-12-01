@@ -99,7 +99,60 @@ describe("extractInboundMessages", () => {
     const r = extractInboundMessages(
       payload([], { statuses: [{ id: "wamid.X", status: "delivered", recipient_id: "58414" }] }),
     );
-    expect(r).toEqual({ malformed: false, messages: [], statuses: 1 });
+    expect(r).toEqual({
+      malformed: false,
+      messages: [],
+      statuses: 1,
+      statusUpdates: [
+        {
+          phoneNumberId: PNID,
+          waMessageId: "wamid.X",
+          status: "delivered",
+          at: null,
+          code: null,
+          title: null,
+        },
+      ],
+    });
+  });
+
+  it("extrae el estado de entrega con su código y motivo, sin teléfonos", () => {
+    const r = extractInboundMessages(
+      payload([], {
+        statuses: [
+          {
+            id: "wamid.X",
+            status: "failed",
+            timestamp: "1764612000",
+            recipient_id: "584121234567",
+            errors: [{ code: 131026, title: "Message undeliverable" }],
+          },
+          { id: "wamid.Y", status: "sent" },
+          { id: "wamid.Z", status: "inventado" },
+          { status: "read" },
+        ],
+      }),
+    );
+    expect(r.statuses).toBe(4);
+    expect(r.statusUpdates).toEqual([
+      {
+        phoneNumberId: PNID,
+        waMessageId: "wamid.X",
+        status: "failed",
+        at: new Date(1764612000 * 1000),
+        code: 131026,
+        title: "Message undeliverable",
+      },
+      {
+        phoneNumberId: PNID,
+        waMessageId: "wamid.Y",
+        status: "sent",
+        at: null,
+        code: null,
+        title: null,
+      },
+    ]);
+    expect(JSON.stringify(r.statusUpdates)).not.toContain("5841");
   });
 
   it("descarta lo que no sea del producto WhatsApp o de otro campo", () => {
@@ -107,6 +160,7 @@ describe("extractInboundMessages", () => {
       malformed: true,
       messages: [],
       statuses: 0,
+      statusUpdates: [],
     });
     const other = payload([
       { from: "584141234567", id: "wamid.1", type: "text", text: { body: "a" } },

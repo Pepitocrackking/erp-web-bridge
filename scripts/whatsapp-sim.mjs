@@ -12,6 +12,8 @@
 // y añade controles de prueba (no existen en Meta):
 //   GET  /__messages           los mensajes recibidos (JSON), con el cuerpo de la plantilla ya armado
 //   POST /__reset              borra los mensajes y las fallas programadas
+//   POST /__status             {id, status: sent|delivered|read|failed, code?, title?, phoneNumberId?, badSignature?}: emite un
+//                              estado de entrega firmado hacia el webhook (como lo hace Meta tras un envío)
 //   POST /__fail               {times, status, code, message, retryAfter}: las próximas `times` peticiones fallan así
 //   GET  /__health             responde ok (lo usa Playwright para saber que está listo)
 //
@@ -32,6 +34,7 @@ export const SIM_TEMPLATES = {
   erp_bridge_pedido_rechazado: "No pudimos procesar tu pedido {{1}}. El comercio se pondrá en contacto contigo.",
   erp_bridge_pedido_error: "Atención: el ERP rechazó un pedido. Número de pedido: {{2}}. Cliente: {{1}}. Motivo del rechazo: {{3}}. Revisa el pedido y reintenta desde el panel de administración.",
   erp_bridge_acceso_aprobado: "Tu acceso a {{1}} fue aprobado. Ya puedes hacer tus pedidos.",
+  erp_bridge_conversacion_asesor: "Un cliente necesita que una persona lo atienda por WhatsApp. Cliente: {{1}}. Motivo: {{2}}. Entra a Conversaciones en el panel de administración para atenderlo.",
   erp_bridge_agente_sin_conexion: "El agente local de {{1}} no da señales desde hace {{2}} min. El catálogo muestra el último estado válido.",
   erp_bridge_reanudar_chat: "Tienes un mensaje nuevo de {{1}}. Responde a este mensaje para continuar la conversación.",
 };
@@ -195,6 +198,31 @@ export function startSimulator({
       }
       log(`entrante ${wamid} de +${from} → webhook ${r.status}`);
       return send(200, { id: wamid, webhookStatus: r.status, webhookBody: await r.text().catch(() => "") });
+    }
+    // Emite un estado de entrega firmado del mensaje `id` (el wamid que devolvió el envío).
+    if (url.pathname === "/__status" && req.method === "POST") {
+      const b = (await readJson()) ?? {};
+      if (!webhookUrl || !appSecret) return send(409, { error: "Sin SIM_WEBHOOK_URL y SIM_APP_SECRET el simulador no puede emitir estados" });
+      if (typeof b.id !== "string" || !b.id) return send(400, { error: "falta id" });
+      if (!["sent", "delivered", "read", "failed"].includes(b.status)) return send(400, { error: "status inválido" });
+      const known = messages.find((x) => x.id === b.id);
+      const phoneNumberId = String(b.phoneNumberId ?? known?.phoneNumberId ?? SIM_PHONE_ID);
+      const to = String(known?.to ?? b.to ?? "+15550000000").replace(/^\+/, "");
+      const st = { id: b.id, status: b.status, timestamp: String(Math.floor(Date.now() / 1000)), recipient_id: to };
+      if (b.status === "failed") st.errors = [{ code: Number(b.code ?? 131026), title: String(b.title ?? "Message undeliverable") }];
+      const payload = JSON.stringify({
+        object: "whatsapp_business_account",
+        entry: [{ id: "SIM_WABA", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "15550000000", phone_number_id: phoneNumberId }, statuses: [st] } }] }],
+      });
+      const signature = "sha256=" + createHmac("sha256", appSecret).update(payload).digest("hex");
+      let r;
+      try {
+        r = await fetch(webhookUrl, { method: "POST", headers: { "content-type": "application/json", "x-hub-signature-256": b.badSignature ? "sha256=" + "0".repeat(64) : signature }, body: payload });
+      } catch (e) {
+        return send(502, { error: `No se pudo llamar al webhook: ${e.message}` });
+      }
+      log(`estado ${b.status} de ${b.id} → webhook ${r.status}`);
+      return send(200, { webhookStatus: r.status });
     }
     if (url.pathname === "/__fail" && req.method === "POST") {
       const b = (await readJson()) ?? {};

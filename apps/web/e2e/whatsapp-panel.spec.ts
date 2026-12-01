@@ -121,6 +121,47 @@ test.describe.serial("Fase 18.5: panel de conversaciones del bot (simulador)", (
     await expect(page.getByTestId("conv-text")).toHaveCount(0);
   });
 
+  test("Fase 20.1: el panel muestra si Meta entregó, leyó o no pudo entregar cada mensaje", async ({
+    page,
+  }) => {
+    const welcome = (await sent(BUYER_PHONE)).find((m) => m.text.includes("Bienvenido"))!;
+    const emit = async (status: string, extra: Record<string, unknown> = {}) => {
+      const res = await fetch(`${SIM}/__status`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: welcome.id, status, phoneNumberId: PHONE_NUMBER_ID, ...extra }),
+      });
+      expect((await res.json()).webhookStatus).toBe(200);
+    };
+    const row = () =>
+      page
+        .getByTestId("conv-message")
+        .filter({ hasText: "Bienvenido" })
+        .getByTestId("conv-delivery");
+    await enter(page, ADMIN);
+    const open = async () => {
+      await page.goto(`/admin/conversaciones?phone=${BUYER_PHONE.slice(1)}`);
+    };
+
+    await open();
+    await expect(row()).toHaveAttribute("data-delivery", "sent");
+
+    await emit("failed", { code: 131031, title: "Business Account locked" });
+    await open();
+    await expect(row()).toHaveAttribute("data-delivery", "failed");
+    await expect(row()).toContainText("131031: Business Account locked");
+
+    await emit("delivered");
+    await open();
+    await expect(row()).toHaveAttribute("data-delivery", "delivered");
+    await expect(row()).not.toContainText("131031");
+
+    await emit("read");
+    await emit("delivered"); // llega tarde: no retrocede
+    await open();
+    await expect(row()).toHaveAttribute("data-delivery", "read");
+  });
+
   test("tomar el control: el bot calla y el cliente recibe lo que escribe la persona", async ({
     page,
   }) => {

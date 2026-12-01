@@ -17,12 +17,26 @@ export interface InboundMessage {
   message: Record<string, unknown>;
 }
 
+export type DeliveryState = "sent" | "delivered" | "read" | "failed";
+const DELIVERY_STATES = new Set<string>(["sent", "delivered", "read", "failed"]);
+
+export interface StatusUpdate {
+  phoneNumberId: string | null;
+  waMessageId: string;
+  status: DeliveryState;
+  at: Date | null;
+  code: number | null;
+  title: string | null;
+}
+
 export interface ExtractedWebhook {
   /** El cuerpo no es un webhook de WhatsApp Business (o no tiene la forma esperada). */
   malformed: boolean;
   messages: InboundMessage[];
   /** Cuántos estados de entrega (entregado, leído…) traía: no se procesan, solo se cuentan. */
   statuses: number;
+  /** Los estados de entrega de lo que enviamos (enviado, entregado, leído, fallido). Solo ids, código y motivo: nunca teléfonos. */
+  statusUpdates: StatusUpdate[];
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -49,21 +63,44 @@ function parseSentAt(raw: unknown): Date | null {
 const MAX_MESSAGE_ID_LENGTH = 255;
 
 export function extractInboundMessages(body: unknown): ExtractedWebhook {
-  const result: ExtractedWebhook = { malformed: false, messages: [], statuses: 0 };
+  const result: ExtractedWebhook = {
+    malformed: false,
+    messages: [],
+    statuses: 0,
+    statusUpdates: [],
+  };
   if (
     !isRecord(body) ||
     body.object !== "whatsapp_business_account" ||
     !Array.isArray(body.entry)
   ) {
-    return { malformed: true, messages: [], statuses: 0 };
+    return { malformed: true, messages: [], statuses: 0, statusUpdates: [] };
   }
   for (const entry of body.entry) {
     if (!isRecord(entry) || !Array.isArray(entry.changes)) continue;
     for (const change of entry.changes) {
       if (!isRecord(change) || change.field !== "messages" || !isRecord(change.value)) continue;
       const value = change.value;
-      if (Array.isArray(value.statuses)) result.statuses += value.statuses.length;
       const phoneNumberId = isRecord(value.metadata) ? str(value.metadata.phone_number_id) : null;
+      if (Array.isArray(value.statuses)) {
+        result.statuses += value.statuses.length;
+        for (const st of value.statuses) {
+          if (!isRecord(st)) continue;
+          const id = str(st.id);
+          const status = str(st.status);
+          if (!id || id.length > MAX_MESSAGE_ID_LENGTH || !status || !DELIVERY_STATES.has(status))
+            continue;
+          const err = Array.isArray(st.errors) && isRecord(st.errors[0]) ? st.errors[0] : {};
+          result.statusUpdates.push({
+            phoneNumberId,
+            waMessageId: id,
+            status: status as DeliveryState,
+            at: parseSentAt(st.timestamp),
+            code: typeof err.code === "number" ? err.code : null,
+            title: str(err.title)?.slice(0, 200) ?? null,
+          });
+        }
+      }
       if (!phoneNumberId || !Array.isArray(value.messages)) continue;
       for (const raw of value.messages) {
         if (!isRecord(raw)) continue;

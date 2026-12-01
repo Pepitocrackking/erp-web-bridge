@@ -293,6 +293,104 @@ describe("webhook entrante de WhatsApp (Postgres real)", () => {
       expect((await rows(wb))[0].org_id).toBe(b.orgId);
     });
 
+    describe("estados de entrega de lo que envía el bot", () => {
+      async function sentMessage() {
+        const o = await orgWithNumber();
+        const wamid = `wamid.OUT${randomUUID()}`;
+        await pool.query(
+          `INSERT INTO public.whatsapp_outbound (org_id, phone, kind, body, status, wa_message_id, phone_number_id, sent_at)
+         VALUES ($1, $2, 'text', '{"kind":"text","text":"hola"}', 'sent', $3, $4, now())`,
+          [o.orgId, "+584141234567", wamid, o.phoneNumberId],
+        );
+        return { ...o, wamid };
+      }
+      const delivery = async (wamid: string) =>
+        (
+          await pool.query(
+            `SELECT delivery_status, delivery_code, delivery_title
+             FROM public.whatsapp_outbound WHERE wa_message_id = $1`,
+            [wamid],
+          )
+        ).rows[0];
+      const status = (
+        o: { phoneNumberId: string },
+        wamid: string,
+        st: string,
+        errors?: unknown[],
+      ) =>
+        post(
+          app,
+          webhookBody(o.phoneNumberId, [], { statuses: [{ id: wamid, status: st, errors }] }),
+        );
+
+      it("entregado y leído se guardan; un aviso repetido no cambia nada", async () => {
+        const o = await sentMessage();
+        expect((await status(o, o.wamid, "sent")).status).toBe(200);
+        expect((await delivery(o.wamid)).delivery_status).toBeNull();
+        await status(o, o.wamid, "delivered");
+        expect((await delivery(o.wamid)).delivery_status).toBe("delivered");
+        await status(o, o.wamid, "delivered");
+        await status(o, o.wamid, "read");
+        expect((await delivery(o.wamid)).delivery_status).toBe("read");
+      });
+
+      it("fuera de orden: «leído» antes que «entregado» no retrocede", async () => {
+        const o = await sentMessage();
+        await status(o, o.wamid, "read");
+        await status(o, o.wamid, "delivered");
+        await status(o, o.wamid, "failed", [{ code: 131026, title: "Message undeliverable" }]);
+        expect((await delivery(o.wamid)).delivery_status).toBe("read");
+      });
+
+      it("un fallo guarda el código y el motivo; si luego se entrega, el fallo se borra", async () => {
+        const o = await sentMessage();
+        await status(o, o.wamid, "failed", [{ code: 131031, title: "Business Account locked" }]);
+        expect(await delivery(o.wamid)).toEqual({
+          delivery_status: "failed",
+          delivery_code: 131031,
+          delivery_title: "Business Account locked",
+        });
+        await status(o, o.wamid, "delivered");
+        expect(await delivery(o.wamid)).toEqual({
+          delivery_status: "delivered",
+          delivery_code: null,
+          delivery_title: null,
+        });
+      });
+
+      it("avisos de un mensaje que no existe, o de otro número, no cambian nada", async () => {
+        const o = await sentMessage();
+        const other = await orgWithNumber();
+        expect((await status(o, "wamid.NOEXISTE", "read")).status).toBe(200);
+        await status(other, o.wamid, "read"); // el wamid es de otra organización
+        expect((await delivery(o.wamid)).delivery_status).toBeNull();
+      });
+
+      it("varios avisos del mismo mensaje en una petición gana el más avanzado", async () => {
+        const o = await sentMessage();
+        const res = await post(
+          app,
+          webhookBody(o.phoneNumberId, [], {
+            statuses: [
+              { id: o.wamid, status: "read" },
+              { id: o.wamid, status: "delivered" },
+            ],
+          }),
+        );
+        expect(res.status).toBe(200);
+        expect((await delivery(o.wamid)).delivery_status).toBe("read");
+      });
+
+      it("sin firma válida no se guarda nada (401)", async () => {
+        const o = await sentMessage();
+        const raw = webhookBody(o.phoneNumberId, [], {
+          statuses: [{ id: o.wamid, status: "read" }],
+        });
+        expect((await post(app, raw, "sha256=" + "0".repeat(64))).status).toBe(401);
+        expect((await delivery(o.wamid)).delivery_status).toBeNull();
+      });
+    });
+
     it("un número que no es de ninguna organización se descarta (200, sin fila)", async () => {
       const wa = `wamid.${randomUUID()}`;
       const res = await post(app, webhookBody(uniquePhoneNumberId(), [text(wa)]));

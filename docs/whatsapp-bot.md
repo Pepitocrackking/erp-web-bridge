@@ -73,7 +73,8 @@ Garantías del envío: los mensajes de un teléfono salen **de uno en uno y en o
 
 - **Tomar el control:** el bot deja de contestar a ese teléfono (sigue anotando sus mensajes) y aparece el formulario para escribirle. Hay que tomar el control antes de escribir (409 si no).
 - **Devolver al bot:** vuelve al menú sin el pedido a medias.
-- Cuando el bot mismo pasa la conversación a una persona (asesor, malentendidos, crédito), aparece como «Atiende una persona» con el motivo.
+- Cuando el bot mismo pasa la conversación a una persona (asesor, malentendidos, crédito), aparece como «Atiende una persona» con el motivo. Si la tienda tiene los avisos activados, además **el personal con consentimiento recibe un aviso por WhatsApp** (plantilla `erp_bridge_conversacion_asesor`: quién es el cliente y por qué), una sola vez por traspaso. Cuando una persona toma o devuelve el control desde el panel no se avisa. La plantilla hay que crearla en Meta con `scripts/whatsapp-create-templates.cjs` y esperar su aprobación.
+- **Estado de entrega** (Fase 20.1): cada mensaje del bot o de la tienda muestra ✓ enviado, ✓✓ entregado, ✓✓ leído o «⚠ no se entregó» con el código de Meta (p. ej. `131031: Business Account locked`, cuando la cuenta de WhatsApp está restringida: Meta acepta el envío pero no lo entrega).
 
 API (JWT del personal; el teléfono va **sin «+»**): `GET /v1/orgs/:orgId/whatsapp/conversations`, `GET .../:phone`, `POST .../:phone/take`, `POST .../:phone/release`, `POST .../:phone/messages` `{text}`. Un ajeno recibe 404 y un comprador 403.
 

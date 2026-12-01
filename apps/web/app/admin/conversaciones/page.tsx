@@ -4,6 +4,7 @@ import { apiUrl } from "../../../lib/api-url";
 import { fetchMembership } from "../../../lib/catalog";
 import {
   HANDOFF_LABEL,
+  DELIVERY_LABEL,
   STATUS_LABEL,
   contactKindLabel,
   contactLabel,
@@ -217,6 +218,13 @@ export default async function ConversationsPage({
                       {m.status &&
                         m.status !== "sent" &&
                         ` · ${STATUS_LABEL[m.status] ?? m.status}`}
+                      {m.delivery && (
+                        <span data-testid="conv-delivery" data-delivery={m.delivery}>
+                          {" · "}
+                          {DELIVERY_LABEL[m.delivery]}
+                          {m.deliveryError && ` (${m.deliveryError})`}
+                        </span>
+                      )}
                       {m.viaTemplate && " · se envió la plantilla de reapertura"}
                       {m.error && m.status === "failed" && ` · ${m.error}`}
                     </span>

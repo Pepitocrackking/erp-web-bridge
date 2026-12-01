@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import {
   formatUsd,
+  HANDOFF_REASON_TEXT,
   sanitizeTemplateParam,
   shortOrderId,
   templatesForEvent,
@@ -274,6 +275,20 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     );
     const customerId = typeof ev.payload.customer_id === "string" ? ev.payload.customer_id : null;
     let customerName = "";
+    if (ev.type === "conversation_handoff" && typeof ev.payload.phone === "string") {
+      // Quién escribió: el cliente B2B con ese teléfono (consentimiento vigente) o el consumidor final registrado.
+      const who = await client.query<{ name: string }>(
+        `SELECT c.business_name AS name
+           FROM public.notification_recipients r
+           JOIN public.b2b_customers c ON c.org_id = r.org_id AND c.id = r.customer_id
+          WHERE r.org_id = $1 AND r.kind = 'customer' AND r.phone = $2 AND r.revoked_at IS NULL
+          UNION ALL
+         SELECT w.display_name AS name FROM public.whatsapp_consumers w WHERE w.org_id = $1 AND w.phone = $2
+          LIMIT 1`,
+        [ev.org_id, ev.payload.phone],
+      );
+      return { orgName: org.rows[0]?.name ?? "", customerName: who.rows[0]?.name ?? "" };
+    }
     if (customerId) {
       const c = await client.query<{ business_name: string }>(
         `SELECT business_name FROM public.b2b_customers WHERE org_id = $1 AND id = $2`,
@@ -324,6 +339,12 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
         ];
         break;
       }
+      case "conversation_handoff_staff":
+        raw = [
+          ctx.customerName || String(p.phone ?? ""),
+          HANDOFF_REASON_TEXT[String(p.reason)] ?? "necesita atención",
+        ];
+        break;
       default:
         return null;
     }

@@ -1782,7 +1782,9 @@ describe("auditoría estructural de seguridad", () => {
     const { rows } = await pool.query(
       `SELECT column_name AS c, privilege_type AS p FROM information_schema.column_privileges
         WHERE grantee = 'authenticated' AND table_schema = 'public' AND table_name = 'organizations'
-          AND column_name IN ('api_key_hash', 'agent_offline_notified_at', 'agent_offline_wa_notified_at')`,
+          AND column_name IN ('api_key_hash', 'api_key_hash_previous', 'api_key_previous_expires_at',
+                             'api_key_previous_last_used_at', 'api_key_rotated_at',
+                             'agent_offline_notified_at', 'agent_offline_wa_notified_at')`,
     );
     assert.deepEqual(rows, [], "la clave del agente (hash) y el estado interno del aviso no se exponen");
 

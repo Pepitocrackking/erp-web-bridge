@@ -8,6 +8,7 @@ import { ConversationsController } from "./conversations.controller";
 import { ConversationsService } from "./conversations.service";
 import { PgCatalog } from "./conversation/pg-catalog";
 import { InboundProcessor } from "./inbound-processor.service";
+import { DeliveryStatusService } from "./delivery-status";
 import { InboundService } from "./inbound.service";
 import { OutboundSender } from "./outbound-sender.service";
 import { WhatsAppWebhookController } from "./whatsapp-webhook.controller";
@@ -21,6 +22,7 @@ import { WhatsAppWebhookController } from "./whatsapp-webhook.controller";
   controllers: [WhatsAppWebhookController, ConversationsController],
   providers: [
     InboundService,
+    DeliveryStatusService,
     ContactsService,
     PgCatalog,
     InboundProcessor,
