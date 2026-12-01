@@ -363,14 +363,14 @@ Contexto (2026-12-01): la Fase 19 depende de Meta (el portfolio quedó **restrin
 - [x] **20.1** **Estados de entrega de WhatsApp.** El webhook ya registra los `failed` (código y motivo). Guardar el estado de cada mensaje del bot (`sent`, `delivered`, `read`, `failed` con código) en `whatsapp_outbound` por `wa_message_id`, tolerando que lleguen fuera de orden (nunca retroceder de `read` a `delivered`) y repetidos; verlo en el hilo del panel de conversaciones (✓, ✓✓, error). Pruebas del parser, de integración y E2E con el simulador (que emite estados).
 - [x] **20.2** **Aviso a la tienda cuando el bot pasa una conversación a una persona** (asesor, 2 malentendidos o crédito excedido): evento y plantilla nuevos en `notifications.ts`, al personal con consentimiento, una sola vez por traspaso. La plantilla se crea en Meta cuando haya acceso.
 - [x] **20.3** **CSP con nonces** en la web (scripts con nonce; estilos con `'unsafe-inline'` por sonner y los `style` de React: decisión anotada en `docs/security.md`) sin romper Next, la PWA ni Realtime; informe de infracciones. Comprobar con Playwright que no hay violaciones en las pantallas principales y que Lighthouse sigue en 100.
-- [ ] **20.4** **Cifrar `agent.yaml` con DPAPI** (alcance máquina) en el agente: comando para cifrar el archivo existente, lectura transparente, y el servicio de Windows sigue arrancando. Prueba real del servicio.
+- [x] **20.4** **Cifrar `agent.yaml` con DPAPI** (alcance máquina) en el agente: comando para cifrar el archivo existente, lectura transparente, y el servicio de Windows sigue arrancando. Prueba real del servicio.
 - [ ] **20.5** **Rotación de claves:** clave del agente (la nueva convive con la anterior durante un plazo y la vieja se revoca) y del token de WhatsApp (guía y comprobación). Panel o script, con pruebas.
 - [ ] **20.6** **Rol de base de datos dedicado para la API/ingesta** (hoy `postgres`): privilegios mínimos por tabla, probado con la suite completa y con RLS.
 
 ### Gate 20
 - [ ] Un mensaje del bot muestra su estado de entrega en el panel (probado con el simulador).
 - [x] Sin infracciones de CSP en las pantallas principales y Lighthouse sin bajar.
-- [ ] El servicio de Windows arranca con un `agent.yaml` cifrado y no se puede leer en texto plano.
+- [x] El servicio de Windows arranca con un `agent.yaml` cifrado y no se puede leer en texto plano.
 - [ ] Rotar la clave del agente no interrumpe la sincronización; la clave vieja deja de valer tras el plazo.
 - [ ] La API funciona con el rol dedicado y no puede tocar lo que no le corresponde.
 

@@ -6,6 +6,7 @@
 .DESCRIPTION
   Necesita PowerShell como administrador, la API corriendo (por defecto en
   http://localhost:3001) y Supabase local con el seed (organización demo-mock).
+  Incluye el caso de un agent.yaml con los secretos cifrados con DPAPI (config encrypt).
   Usa el ERP simulado (mock), un nombre de servicio propio (ErpAgentTest) y una
   carpeta temporal en C:\ProgramData; al terminar lo borra todo.
 
@@ -99,6 +100,20 @@ log: { level: info, format: json }
   Check ($sids -contains "S-1-5-19") "agent.yaml es legible por la cuenta del servicio (LocalService)" ($sids -join " ")
   Check (($sids | Where-Object { $_ -notin @("S-1-5-18", "S-1-5-32-544", "S-1-5-19") }).Count -eq 0) "solo SYSTEM, Administradores y LocalService tienen acceso" ($sids -join " ")
 
+  # 3b. Secretos cifrados con DPAPI (Fase 20.4): el archivo deja de tener la clave en texto, conserva sus permisos y el
+  #     servicio (LocalService) la descifra solo al arrancar.
+  $before = ($sids | Sort-Object) -join ","
+  $st0 = & $agent config status -config $cfg
+  Check (($LASTEXITCODE -eq 0) -and (($st0 -join " ") -match "EN TEXTO") -and (($st0 -join " ") -notmatch [regex]::Escape($ApiKey))) "config status muestra la clave en texto sin revelarla" ($st0 -join " ")
+  & $agent config encrypt -config $cfg | Out-Null
+  Check ($LASTEXITCODE -eq 0) "config encrypt cifra los secretos de agent.yaml"
+  $txt = Get-Content $cfg -Raw
+  Check (($txt -notmatch [regex]::Escape($ApiKey)) -and ($txt -match "dpapi:")) "agent.yaml ya no contiene la x-api-key en texto plano"
+  $sidsAfter = (Get-Acl $cfg).Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }
+  Check ((($sidsAfter | Sort-Object) -join ",") -eq $before) "cifrar conserva los permisos del archivo" ($sidsAfter -join " ")
+  & $agent -selftest -config $cfg | Out-Null
+  Check ($LASTEXITCODE -eq 0) "el ejecutable carga la configuración cifrada (-selftest)"
+
   # 4. Arrancar y comprobar que trabaja de verdad.
   & $agent service start -name $ServiceName
   Check ($LASTEXITCODE -eq 0) "service start deja el servicio en marcha"
@@ -106,12 +121,13 @@ log: { level: info, format: json }
   Check ($pid1 -gt 0) "el servicio tiene proceso" $pid1
   $logged = Wait-Until { (Test-Path $log) -and ((Get-Content $log -Raw) -match "ciclo terminado") } 30
   Check $logged "escribe el log en archivo (ciclo terminado)" $log
+  Check ((Get-Content $log -Raw) -notmatch [regex]::Escape($ApiKey)) "el log no contiene la x-api-key"
   $since = Get-Date
   $beat = Wait-Until {
     $r = docker exec $DbContainer psql -U postgres -t -A -c "select last_heartbeat_at > now() - interval '20 seconds' from organizations where slug='$OrgSlug'"
     "$r".Trim() -eq "t"
   } 40
-  Check $beat "el servicio llega a la API (latido reciente de $OrgSlug)"
+  Check $beat "el servicio llega a la API con la configuración cifrada (latido reciente de $OrgSlug)"
 
   # 5. Caída: matar el proceso y comprobar que el SCM lo reinicia.
   Stop-Process -Id $pid1 -Force

@@ -55,6 +55,20 @@ Diseño y garantías (probadas con `scripts/test-windows-service.ps1`):
 
 `service install` valida el `agent.yaml` **antes** de tocar el sistema y lista todos los problemas juntos. Con `-name` se pueden instalar varios agentes (por ejemplo, uno por empresa) en la misma máquina. En Linux y macOS el subcomando existe pero responde que solo funciona en Windows.
 
+## Cifrar los secretos de agent.yaml (Windows)
+
+```
+erp-agent config status  -config agent.yaml   # qué valores están cifrados y cuáles en texto (nunca muestra uno)
+erp-agent config encrypt -config agent.yaml   # cifra x-api-key y las DSN / contraseñas con DPAPI
+erp-agent config decrypt -config agent.yaml   # los vuelve a dejar en texto (p. ej. para cambiar de equipo)
+```
+
+Los valores quedan como `dpapi:<base64>` y el agente (y el servicio) los descifran solos al arrancar. Se usa DPAPI en
+**ámbito de máquina**: solo ese equipo los descifra, así que copiar `agent.yaml` a un respaldo o a otro PC no filtra las
+credenciales. El resto del archivo (comentarios, orden) queda igual y se conservan sus permisos. Si el resultado no cargara,
+no se escribe nada. Las variables `ERP_AGENT_*` siguen teniendo prioridad (sirven para mover el archivo sin descifrarlo).
+Límite: protege el archivo robado o copiado, no a alguien con acceso local capaz de ejecutar código en el equipo.
+
 ## Desarrollo
 
 ```
