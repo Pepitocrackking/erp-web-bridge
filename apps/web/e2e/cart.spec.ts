@@ -17,6 +17,10 @@ async function addToCart(page: Page, sku: string, name: string, quantity: number
   await page.getByRole("searchbox", { name: "Buscar productos" }).fill(sku);
   await page.getByRole("button", { name: "Buscar" }).click();
   await expect(page.getByRole("article", { name })).toBeVisible();
+  // Esperar a que la página hidrate: `catalog-live` pasa a «live» desde un efecto del cliente. Si se escribe la
+  // cantidad antes, React, al hidratar, devuelve el campo controlado a su estado inicial («1») entre el `fill` y el
+  // clic, y se agrega 1 en vez de la cantidad pedida (intermitencia de ~7 % en cart.spec.ts).
+  await expect(page.getByTestId("catalog-live")).toHaveAttribute("data-state", "live");
   // Si la lista de resultados se vuelve a pintar mientras se escribe, la cantidad vuelve a 1 y el
   // clic agregaría la cantidad equivocada: se reescribe hasta que el valor se mantenga.
   const input = page.getByLabel(`Cantidad de ${name}`);
