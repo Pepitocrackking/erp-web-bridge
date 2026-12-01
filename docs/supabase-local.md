@@ -15,7 +15,8 @@ Base de datos de la nube (PostgreSQL + Auth + Realtime) levantada en local con e
 
 - API: 54321, Postgres: 54322, Studio: 54323, Mailpit: 54324.
 - El sandbox de Saint usa el 14330: no hay choque.
-- Conexión directa: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`.
+- Conexión directa de administrador: `postgresql://postgres:postgres@127.0.0.1:54322/postgres` (migraciones, pruebas de RLS y preparación de datos de las pruebas).
+- La API conecta como `erp_api` (`postgresql://erp_api:erp_api_local_dev@127.0.0.1:54322/postgres`): un rol de mínimos privilegios que crea la migración `..0900`; su contraseña local la pone `seed.sql` (y `apps/api/test/global-setup.ts` en el CI, que no siembra). Si la API falla con `password authentication failed for user "erp_api"`, ejecuta `pnpm db:reset`.
 
 ## Layout
 

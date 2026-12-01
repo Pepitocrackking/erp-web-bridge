@@ -7,6 +7,8 @@
 //   CLAVE=valor        valor literal (no secreto), tipo «encrypted».
 //   --public CLAVE     toma el valor de la variable de entorno CLAVE (la pone run-with-secrets), tipo «encrypted».
 //   --secret CLAVE     igual, pero tipo «sensitive»: Vercel no vuelve a mostrar el valor.
+//   --secret-as NOMBRE=ORIGEN   como --secret, pero con otro nombre en Vercel: toma el valor de la variable ORIGEN (p. ej.
+//                      DATABASE_URL=API_DATABASE_URL pone en Vercel, como DATABASE_URL, la cadena del rol `erp_api`).
 // Nunca imprime valores. Las variables solo aplican a despliegues NUEVOS: redespliega después.
 
 async function main() {
@@ -22,7 +24,20 @@ let project = null;
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === "--project") project = argv[++i];
-  else if (a === "--public" || a === "--secret") {
+  else if (a === "--secret-as") {
+    const spec = argv[++i] ?? "";
+    const m = /^([A-Za-z_][A-Za-z0-9_]*)=([A-Za-z_][A-Za-z0-9_]*)$/.exec(spec);
+    if (!m) {
+      console.error("ERROR: --secret-as espera NOMBRE=ORIGEN");
+      return 1;
+    }
+    const value = process.env[m[2]];
+    if (!value) {
+      console.error(`ERROR: ${m[2]} no está en el entorno`);
+      return 1;
+    }
+    entries.push({ key: m[1], value, type: "sensitive" });
+  } else if (a === "--public" || a === "--secret") {
     const key = argv[++i];
     const value = process.env[key];
     if (!value) {
@@ -39,7 +54,7 @@ for (let i = 0; i < argv.length; i++) {
   }
 }
 if (!project || entries.length === 0) {
-  console.error("uso: vercel-env.mjs --project <nombre> CLAVE=valor | --public CLAVE | --secret CLAVE ...");
+  console.error("uso: vercel-env.mjs --project <nombre> CLAVE=valor | --public CLAVE | --secret CLAVE | --secret-as NOMBRE=ORIGEN ...");
   return 1;
 }
 

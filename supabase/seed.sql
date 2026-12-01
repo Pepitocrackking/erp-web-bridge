@@ -172,3 +172,7 @@ UPDATE public.organizations SET last_sync_at = '2026-11-26 08:01:00+00'
  WHERE id = 'b0000000-0000-4000-8000-00000000000a' AND last_sync_at IS NULL;
 UPDATE public.organizations SET last_sync_at = '2026-11-26 08:00:00+00'
  WHERE id = 'b0000000-0000-4000-8000-00000000000b' AND last_sync_at IS NULL;
+
+-- Solo desarrollo local: contraseña del rol de la API (la migración lo crea sin contraseña, o sea sin poder entrar).
+-- En la nube la pone scripts/setup-api-role.mjs con un valor aleatorio. Este valor NO es un secreto.
+ALTER ROLE erp_api WITH PASSWORD 'erp_api_local_dev';
