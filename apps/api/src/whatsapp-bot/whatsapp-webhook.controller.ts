@@ -103,6 +103,11 @@ export class WhatsAppWebhookController {
       this.logger.warn("Webhook firmado con un cuerpo que no es de WhatsApp Business: se ignora");
       return { received: 0, duplicates: 0, ignored: 0 };
     }
+    for (const f of extracted.failedDeliveries) {
+      this.logger.warn(
+        `WhatsApp no pudo entregar un mensaje: código ${f.code ?? "?"} (${f.title ?? "sin motivo"})`,
+      );
+    }
     const result = await this.inbound.ingest(extracted.messages);
     // Contesta sin esperar al planificador; la respuesta a Meta no depende de ello.
     if (result.accepted > 0) void this.processor.kick();

@@ -99,7 +99,24 @@ describe("extractInboundMessages", () => {
     const r = extractInboundMessages(
       payload([], { statuses: [{ id: "wamid.X", status: "delivered", recipient_id: "58414" }] }),
     );
-    expect(r).toEqual({ malformed: false, messages: [], statuses: 1 });
+    expect(r).toEqual({ malformed: false, messages: [], statuses: 1, failedDeliveries: [] });
+  });
+
+  it("anota los estados fallidos con su código y motivo, sin teléfonos", () => {
+    const r = extractInboundMessages(
+      payload([], {
+        statuses: [
+          {
+            id: "wamid.X",
+            status: "failed",
+            recipient_id: "584121234567",
+            errors: [{ code: 131026, title: "Message undeliverable" }],
+          },
+        ],
+      }),
+    );
+    expect(r.failedDeliveries).toEqual([{ code: 131026, title: "Message undeliverable" }]);
+    expect(JSON.stringify(r.failedDeliveries)).not.toContain("5841");
   });
 
   it("descarta lo que no sea del producto WhatsApp o de otro campo", () => {
@@ -107,6 +124,7 @@ describe("extractInboundMessages", () => {
       malformed: true,
       messages: [],
       statuses: 0,
+      failedDeliveries: [],
     });
     const other = payload([
       { from: "584141234567", id: "wamid.1", type: "text", text: { body: "a" } },

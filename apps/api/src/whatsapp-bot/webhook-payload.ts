@@ -23,6 +23,8 @@ export interface ExtractedWebhook {
   messages: InboundMessage[];
   /** Cuántos estados de entrega (entregado, leído…) traía: no se procesan, solo se cuentan. */
   statuses: number;
+  /** Estados `failed`: Meta aceptó el mensaje pero no pudo entregarlo. Solo código y motivo, nunca teléfonos. */
+  failedDeliveries: Array<{ code: number | null; title: string | null }>;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -49,20 +51,35 @@ function parseSentAt(raw: unknown): Date | null {
 const MAX_MESSAGE_ID_LENGTH = 255;
 
 export function extractInboundMessages(body: unknown): ExtractedWebhook {
-  const result: ExtractedWebhook = { malformed: false, messages: [], statuses: 0 };
+  const result: ExtractedWebhook = {
+    malformed: false,
+    messages: [],
+    statuses: 0,
+    failedDeliveries: [],
+  };
   if (
     !isRecord(body) ||
     body.object !== "whatsapp_business_account" ||
     !Array.isArray(body.entry)
   ) {
-    return { malformed: true, messages: [], statuses: 0 };
+    return { malformed: true, messages: [], statuses: 0, failedDeliveries: [] };
   }
   for (const entry of body.entry) {
     if (!isRecord(entry) || !Array.isArray(entry.changes)) continue;
     for (const change of entry.changes) {
       if (!isRecord(change) || change.field !== "messages" || !isRecord(change.value)) continue;
       const value = change.value;
-      if (Array.isArray(value.statuses)) result.statuses += value.statuses.length;
+      if (Array.isArray(value.statuses)) {
+        result.statuses += value.statuses.length;
+        for (const st of value.statuses) {
+          if (!isRecord(st) || st.status !== "failed") continue;
+          const err = Array.isArray(st.errors) && isRecord(st.errors[0]) ? st.errors[0] : {};
+          result.failedDeliveries.push({
+            code: typeof err.code === "number" ? err.code : null,
+            title: str(err.title)?.slice(0, 200) ?? null,
+          });
+        }
+      }
       const phoneNumberId = isRecord(value.metadata) ? str(value.metadata.phone_number_id) : null;
       if (!phoneNumberId || !Array.isArray(value.messages)) continue;
       for (const raw of value.messages) {
