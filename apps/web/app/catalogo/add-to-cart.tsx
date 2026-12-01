@@ -31,7 +31,7 @@ export function AddToCart({
 
   return (
     <form
-      className="flex flex-col gap-2"
+      className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (parsed === null || disabled) return;
@@ -48,7 +48,7 @@ export function AddToCart({
           onChange={(e) => setQuantity(e.target.value)}
           aria-label={`Cantidad de ${name}`}
           disabled={disabled}
-          className="w-20 rounded border border-slate-300 px-2 py-1 text-sm"
+          className="w-20 rounded border border-slate-300 px-2 py-1.5 text-sm"
         />
         <Button
           type="submit"

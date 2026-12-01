@@ -87,19 +87,30 @@ Fase 17). Organización de pruebas `pruebas`.
 | El aviso «Pedido recibido» (arriba al centro) tapaba los botones de la cabecera de «Mis pedidos» unos segundos | No cosmético (estorbaba para navegar) | Corregido: los avisos salen abajo al centro |
 | El carrito muestra «Calculando precios…» con la tabla vacía hasta que llega la cotización | Cosmético | Sin cambios (ya existía; dura una fracción de segundo) |
 
-### Lo que falta: recorrido en un teléfono REAL (lo hace el usuario)
+### Recorrido en un teléfono REAL (2026-11-30, hecho por el usuario)
 
 El criterio del Gate 17 pide que un comprador nuevo lo complete «sin ayuda, en un teléfono». La
-prueba de arriba lo hace en un teléfono emulado, pero solo una persona con su teléfono confirma lo
-que un emulador no ve (teclado del teléfono, toques, tamaños, velocidad real, instalar la PWA).
+prueba de arriba lo hace en un teléfono emulado; el usuario lo repitió en su teléfono Android real
+(Chrome) contra `https://erp-web-bridge-web.vercel.app`: registro, solicitud de acceso, aprobación
+del administrador, precio en vivo, aviso al agregar, pedido confirmado, «Mis pedidos», contraseña
+equivocada e inactividad de 5 minutos. **Resultado: todo bien.** Pedido de la prueba: 9,00 USD.
+Los datos de la prueba (usuario, solicitud, pertenencia y pedido) se borraron de la nube.
 
-Guía (10 minutos):
+| Hallazgo del usuario | Gravedad | Estado |
+| --- | --- | --- |
+| La fila «cantidad + Agregar» de cada producto se veía pegada al bloque de precio | Cosmético | Corregido: más espacio y una línea separadora (`add-to-cart.tsx`), redesplegado |
+| Al entrar con `/registro?empresa=pruebas`, el código de la empresa llega vacío a «Acceso al catálogo» (la guía decía que venía escrito) | Cosmético | Sin cambios; anotado en el backlog |
+| El RIF `J-30000001-1` de la guía no corresponde a ningún cliente de la organización de pruebas; el administrador tuvo que elegir el cliente a mano (flujo que ya existe) | Error de la guía | Guía corregida abajo |
+
+Guía usada (10 minutos). Paso 2 corregido: el administrador elige el cliente `C-001 · BODEGA DE
+PRUEBAS C.A.` (con crédito) en la lista «Cliente del ERP» al aprobar, porque el RIF escrito no
+coincide con ninguno.
 
 1. En el teléfono abre `https://erp-web-bridge-web.vercel.app/registro?empresa=pruebas` y crea una
    cuenta con **un correo cualquiera** (en la nube de pruebas se confirma solo) y una contraseña de 8 o más
    caracteres.
-2. En «Acceso al catálogo» el código de la empresa ya viene escrito. Pon el RIF **`J-30000001-1`**
-   (cliente `C00001`, con crédito disponible) y pulsa «Solicitar acceso». Debe decir «Pendiente de aprobación».
+2. En «Acceso al catálogo» escribe el código de la empresa `pruebas` y cualquier RIF (por ejemplo
+   `J-30000001-1`) y pulsa «Solicitar acceso». Debe decir «Pendiente de aprobación».
 3. En el ordenador (o en otra pestaña) entra como administrador a `/admin/solicitudes` y pulsa
    «Aprobar» en esa solicitud.
 4. En el teléfono recarga: debe abrirse el catálogo. Cambia la cantidad de un producto y mira que el
