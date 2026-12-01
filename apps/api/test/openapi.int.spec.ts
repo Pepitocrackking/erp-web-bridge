@@ -93,6 +93,11 @@ describe("documentación OpenAPI", () => {
         "POST /v1/orders/{orderId}/confirm",
         "POST /v1/orders/{orderId}/fail",
         "POST /v1/orgs/{orgId}/orders/{orderId}/retry",
+        "GET /v1/orgs/{orgId}/whatsapp/conversations",
+        "GET /v1/orgs/{orgId}/whatsapp/conversations/{phone}",
+        "POST /v1/orgs/{orgId}/whatsapp/conversations/{phone}/take",
+        "POST /v1/orgs/{orgId}/whatsapp/conversations/{phone}/release",
+        "POST /v1/orgs/{orgId}/whatsapp/conversations/{phone}/messages",
       ].sort(),
     );
   });
@@ -125,6 +130,11 @@ describe("documentación OpenAPI", () => {
       "/v1/orgs/{orgId}/exchange-rate/auto",
       "/v1/orgs/{orgId}/exchange-rate/auto/refresh",
       "/v1/orgs/{orgId}/notifications/status",
+      "/v1/orgs/{orgId}/whatsapp/conversations",
+      "/v1/orgs/{orgId}/whatsapp/conversations/{phone}",
+      "/v1/orgs/{orgId}/whatsapp/conversations/{phone}/take",
+      "/v1/orgs/{orgId}/whatsapp/conversations/{phone}/release",
+      "/v1/orgs/{orgId}/whatsapp/conversations/{phone}/messages",
       "/v1/orgs/{orgId}/orders",
       "/v1/orgs/{orgId}/orders/{orderId}/retry",
     ];

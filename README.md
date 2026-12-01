@@ -71,7 +71,7 @@ sequenceDiagram
 | Pieza | Qué hace |
 |---|---|
 | `packages/erp-agent` | Agente en Go (un `.exe` de ~18 MB sin dependencias). Sync delta, cola con reintentos y backoff, latido, pedidos hacia el ERP y **servicio de Windows** (`erp-agent service install`: arranque automático, reinicio ante fallo, log con rotación). |
-| `apps/api` | NestJS: ingesta masiva idempotente, pedidos con validación de crédito, tasa de cambio, OpenAPI en `/docs`, JWT ES256/HS256, rate limiting y **aviso por webhook** si un agente deja de dar señales ([docs/agent-alerts.md](docs/agent-alerts.md)) y **avisos por WhatsApp** con consentimiento ([docs/whatsapp.md](docs/whatsapp.md)). |
+| `apps/api` | NestJS: ingesta masiva idempotente, pedidos con validación de crédito, tasa de cambio, OpenAPI en `/docs`, JWT ES256/HS256, rate limiting y **aviso por webhook** si un agente deja de dar señales ([docs/agent-alerts.md](docs/agent-alerts.md)) y **avisos por WhatsApp** con consentimiento ([docs/whatsapp.md](docs/whatsapp.md)) y un **bot de pedidos por WhatsApp** ([docs/whatsapp-bot.md](docs/whatsapp-bot.md)). |
 | `apps/web` | Next.js 16 + Tailwind 4: catálogo B2B (búsqueda, categorías, precio por lista), carrito con crédito, panel de administración **en vivo** con alertas, simulador de ERP, solicitudes de acceso, **PWA** instalable con catálogo sin conexión. |
 | `supabase/` | Migraciones SQL, RLS y seed con dos organizaciones. |
 | `infra/saint-sandbox` | SQL Server 2022 en Docker que replica las tablas de Saint (`SAPROD`, `SAEXIS`, `SACLIE`, `SADEPO`, `SAINSTA`) con 311 productos y 48 clientes, para probar el adaptador de verdad. |

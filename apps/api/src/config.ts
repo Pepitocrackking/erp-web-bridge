@@ -1,3 +1,5 @@
+import { CHAT_REOPEN_TEMPLATE } from "@erp-web-bridge/shared-types";
+
 export interface RateLimitConfig {
   /**
    * RATE_LIMIT_STORE: dónde se cuentan las peticiones. `memory` (por defecto): en el proceso, suficiente con una sola
@@ -65,6 +67,30 @@ export interface WhatsAppConfig {
   offlineAfterSeconds: number;
   /** WHATSAPP_SCHEDULER=false apaga la revisión periódica (las pruebas la invocan a mano). */
   schedulerEnabled: boolean;
+  /**
+   * WHATSAPP_BOT_INLINE=false: el webhook no intenta contestar al instante tras guardar el mensaje; solo lo hace el
+   * tick. Las pruebas lo apagan para controlar cuándo se procesa.
+   */
+  botInline: boolean;
+  /**
+   * WHATSAPP_APP_SECRET: secreto de la app de Meta con el que se firma cada webhook (`X-Hub-Signature-256`). Es un
+   * secreto: solo por entorno. Sin él, el webhook entrante no existe (404).
+   */
+  appSecret: string | null;
+  /**
+   * WHATSAPP_VERIFY_TOKEN: palabra que se escribe en el panel de Meta al registrar el webhook (`hub.verify_token`).
+   * Menos de 16 caracteres o vacío = verificación apagada (404).
+   */
+  verifyToken: string | null;
+  /** WHATSAPP_BOT_PHONE_LIMIT: mensajes que se atienden por teléfono dentro de la ventana; los de más se descartan. */
+  botPhoneLimit: number;
+  /** WHATSAPP_BOT_PHONE_WINDOW_MINUTES: ventana de ese límite. */
+  botPhoneWindowMinutes: number;
+  /** WHATSAPP_BOT_OUTBOUND_PER_HOUR: tope de mensajes que el bot envía a un mismo teléfono por hora (frena bucles y costo). */
+  botOutboundPerHour: number;
+  /** WHATSAPP_REOPEN_TEMPLATE / WHATSAPP_REOPEN_LANGUAGE: plantilla con la que el personal reabre una conversación fuera de las 24 h. */
+  reopenTemplate: string;
+  reopenLanguage: string;
 }
 
 /** Conexión a PostgreSQL: tamaño del pool y CA propia para el TLS del pooler de Supabase. */
@@ -105,6 +131,11 @@ export interface AppConfig {
   notify: NotifyConfig;
   bcv: BcvConfig;
   whatsapp: WhatsAppConfig;
+  /**
+   * PUBLIC_WEB_URL: dirección pública de la web (sin «/» final). El bot la usa para dar el enlace de registro a quien
+   * escribe sin estar registrado. Vacía = el bot no da enlace. https, o http hacia localhost.
+   */
+  publicWebUrl: string | null;
 }
 
 /** Entero positivo de una variable de entorno; cualquier otra cosa cae al valor por defecto. */
@@ -119,6 +150,13 @@ export const MIN_TICK_SECRET_LENGTH = 32;
 function parseTickSecret(raw: string | undefined): string | null {
   const value = raw?.trim();
   return value && value.length >= MIN_TICK_SECRET_LENGTH ? value : null;
+}
+
+/** Igual que el secreto del planificador: uno corto es adivinable, así que se rechaza en vez de aceptarse. */
+export const MIN_VERIFY_TOKEN_LENGTH = 16;
+function parseVerifyToken(raw: string | undefined): string | null {
+  const value = raw?.trim();
+  return value && value.length >= MIN_VERIFY_TOKEN_LENGTH ? value : null;
 }
 
 function parseTrustProxy(raw: string | undefined): boolean | number {
@@ -205,6 +243,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       checkIntervalSeconds: positiveInt(env.BCV_CHECK_INTERVAL_SECONDS, 60),
       schedulerEnabled: env.BCV_SCHEDULER?.trim().toLowerCase() !== "false",
     },
+    publicWebUrl:
+      parseSourceUrl("PUBLIC_WEB_URL", env.PUBLIC_WEB_URL, null)?.replace(/\/+$/, "") ?? null,
     whatsapp: {
       baseUrl: parseSourceUrl(
         "WHATSAPP_API_BASE",
@@ -219,6 +259,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       expireHours: positiveInt(env.WHATSAPP_EXPIRE_HOURS, 24),
       offlineAfterSeconds: positiveInt(env.WHATSAPP_OFFLINE_AFTER_SECONDS, 180),
       schedulerEnabled: env.WHATSAPP_SCHEDULER?.trim().toLowerCase() !== "false",
+      botInline: env.WHATSAPP_BOT_INLINE?.trim().toLowerCase() !== "false",
+      appSecret: env.WHATSAPP_APP_SECRET?.trim() || null,
+      verifyToken: parseVerifyToken(env.WHATSAPP_VERIFY_TOKEN),
+      botPhoneLimit: positiveInt(env.WHATSAPP_BOT_PHONE_LIMIT, 30),
+      botPhoneWindowMinutes: positiveInt(env.WHATSAPP_BOT_PHONE_WINDOW_MINUTES, 10),
+      botOutboundPerHour: positiveInt(env.WHATSAPP_BOT_OUTBOUND_PER_HOUR, 120),
+      reopenTemplate: env.WHATSAPP_REOPEN_TEMPLATE?.trim() || CHAT_REOPEN_TEMPLATE.defaultName,
+      reopenLanguage: env.WHATSAPP_REOPEN_LANGUAGE?.trim() || CHAT_REOPEN_TEMPLATE.defaultLanguage,
     },
   };
 }

@@ -4,6 +4,8 @@ import { SkipThrottle } from "@nestjs/throttler";
 import { AgentAlertsService } from "../agent/agent-alerts.service";
 import { RateAutoService } from "../exchange-rate/rate-auto.service";
 import { NotificationsService, type TickResult } from "../notifications/notifications.service";
+import { InboundProcessor, type ProcessResult } from "../whatsapp-bot/inbound-processor.service";
+import type { SendPassResult } from "../whatsapp-bot/outbound-sender.service";
 import { InternalTickGuard } from "./internal-tick.guard";
 
 /**
@@ -24,6 +26,7 @@ export class InternalController {
     private readonly rate: RateAutoService,
     private readonly alerts: AgentAlertsService,
     private readonly notifications: NotificationsService,
+    private readonly bot: InboundProcessor,
   ) {}
 
   /** Tasa automática: revisa las organizaciones a las que les toca. */
@@ -38,6 +41,13 @@ export class InternalController {
   @HttpCode(200)
   tickAlerts(): Promise<{ offline: number; online: number }> {
     return this.alerts.check();
+  }
+
+  /** Bot de pedidos: contesta los mensajes entrantes pendientes de cada conversación y envía lo que quedó en cola. */
+  @Post("whatsapp")
+  @HttpCode(200)
+  tickWhatsapp(): Promise<ProcessResult & { outbound: SendPassResult }> {
+    return this.bot.tick();
   }
 
   /** Avisos por WhatsApp: detecta caídas, convierte eventos en mensajes y envía lo pendiente. */

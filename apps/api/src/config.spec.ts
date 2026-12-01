@@ -161,7 +161,34 @@ describe("loadConfig: WhatsApp", () => {
       expireHours: 24,
       offlineAfterSeconds: 180,
       schedulerEnabled: true,
+      botInline: true,
+      appSecret: null,
+      verifyToken: null,
+      botPhoneLimit: 30,
+      botPhoneWindowMinutes: 10,
+      botOutboundPerHour: 120,
+      reopenTemplate: "erp_bridge_reanudar_chat",
+      reopenLanguage: "es",
     });
+  });
+  it("WHATSAPP_APP_SECRET y WHATSAPP_VERIFY_TOKEN: el webhook solo se enciende con ambos bien formados", () => {
+    expect(loadConfig({ WHATSAPP_APP_SECRET: " s3cr3t " }).whatsapp.appSecret).toBe("s3cr3t");
+    expect(loadConfig({ WHATSAPP_APP_SECRET: "  " }).whatsapp.appSecret).toBeNull();
+    // El token de verificación es adivinable si es corto: se rechaza (queda apagado).
+    expect(loadConfig({ WHATSAPP_VERIFY_TOKEN: "a".repeat(15) }).whatsapp.verifyToken).toBeNull();
+    expect(loadConfig({ WHATSAPP_VERIFY_TOKEN: " " + "a".repeat(16) }).whatsapp.verifyToken).toBe(
+      "a".repeat(16),
+    );
+  });
+  it("PUBLIC_WEB_URL: sin barra final, https (o localhost) y una URL mal escrita detiene el arranque", () => {
+    expect(loadConfig({}).publicWebUrl).toBeNull();
+    expect(loadConfig({ PUBLIC_WEB_URL: "https://tienda.example.com/" }).publicWebUrl).toBe(
+      "https://tienda.example.com",
+    );
+    expect(loadConfig({ PUBLIC_WEB_URL: "http://localhost:3100" }).publicWebUrl).toBe(
+      "http://localhost:3100",
+    );
+    expect(() => loadConfig({ PUBLIC_WEB_URL: "http://tienda.example.com" })).toThrow(/https/);
   });
   it("las credenciales salen solo del entorno y se recortan", () => {
     const w = loadConfig({

@@ -19,6 +19,8 @@ async function createHandler(): Promise<Handler> {
   const config = loadConfig();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
+    // El webhook de WhatsApp se firma sobre los bytes exactos: hace falta el cuerpo crudo (`req.rawBody`).
+    rawBody: true,
     // En una función los registros de arranque de Nest son ruido en cada arranque en frío.
     logger: ["error", "warn"],
   });

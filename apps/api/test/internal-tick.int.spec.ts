@@ -73,7 +73,7 @@ describe("endpoints internos /v1/internal/tick/* (Postgres real)", () => {
   };
 
   describe("acceso", () => {
-    it.each(["rate", "alerts", "notifications"])(
+    it.each(["rate", "alerts", "notifications", "whatsapp"])(
       "%s: sin cabecera o con un secreto equivocado responde 404 (no revela que la ruta existe)",
       async (job) => {
         await post(app, job).expect(404);
@@ -115,6 +115,15 @@ describe("endpoints internos /v1/internal/tick/* (Postgres real)", () => {
   });
 
   describe("con el secreto correcto", () => {
+    it("whatsapp (el bot) responde 200 con cuántos mensajes atendió", async () => {
+      const res = await post(app, "whatsapp", SECRET).expect(200);
+      expect(res.body).toEqual({
+        processed: expect.any(Number),
+        failed: expect.any(Number),
+        outbound: { sent: 0, failed: 0, retried: 0, dropped: 0 },
+      });
+    });
+
     it("alerts y notifications responden 200 con su resumen", async () => {
       const alerts = await post(app, "alerts", SECRET).expect(200);
       expect(alerts.body).toEqual({ offline: 0, online: 0 });

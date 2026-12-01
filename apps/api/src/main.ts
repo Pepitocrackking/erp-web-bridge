@@ -7,7 +7,11 @@ import { configureApp, setupDocs } from "./setup";
 
 async function bootstrap() {
   const config = loadConfig();
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+    // El webhook de WhatsApp se firma sobre los bytes exactos: hace falta el cuerpo crudo (`req.rawBody`).
+    rawBody: true,
+  });
   configureApp(app, config);
   setupDocs(app, config);
   await app.listen(process.env.PORT ?? 3001);

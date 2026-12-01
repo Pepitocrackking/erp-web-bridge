@@ -14,12 +14,25 @@ import type {
   WebOrder,
 } from "@erp-web-bridge/shared-types";
 import { lineTotalUsd, sumUsd } from "@erp-web-bridge/shared-types";
+import type { PoolClient } from "pg";
 import { DatabaseService } from "../database/database.module";
 import { PricingService } from "../pricing/pricing.service";
 import { findDuplicates } from "../sync/reconciliation";
 
 /** Pedidos que todavía no son deuda en el ERP y por eso consumen crédito: borrador pendiente de enviar o ya enviado. */
 const CREDIT_CONSUMING_STATUSES = ["pending_sync", "synced_to_erp"];
+
+/** Cómo se crea un pedido por un canal distinto de la web (ver `OrdersService.place`). */
+export interface PlaceOrderOptions {
+  /** Clave de idempotencia (p. ej. `wa:<id del mensaje>`): repetir la llamada devuelve el mismo pedido. */
+  sourceRef?: string;
+  /** No valida el crédito: consumidor final, reserva que se paga en la tienda. */
+  skipCredit?: boolean;
+  channel?: "web" | "whatsapp";
+  /** Quién lo pidió, cuando el cliente del ERP es genérico. */
+  contact?: { name: string; phone: string };
+  payAtStore?: boolean;
+}
 
 interface PendingRow {
   id: string;
@@ -54,7 +67,23 @@ export class OrdersService {
    */
   async create(orgId: string, userId: string, input: CreateOrderInput): Promise<WebOrder> {
     const customerId = await this.customerOf(orgId, userId);
+    return this.place(orgId, customerId, input, {});
+  }
 
+  /**
+   * Crea un pedido para un cliente YA identificado por quien llama (la web lo saca de la membresía del comprador; el
+   * bot de WhatsApp, del teléfono). Toda la lógica de precio, total y crédito es la misma para los dos canales.
+   *
+   * Con `sourceRef` es idempotente: repetir la llamada devuelve el pedido que ya se creó, sin crear otro y sin volver
+   * a validar el crédito (el primero ya consume crédito, y el reintento no tiene que fallar por eso).
+   * Con `skipCredit` no se valida el crédito (consumidor final: reserva que se paga en la tienda).
+   */
+  async place(
+    orgId: string,
+    customerId: string,
+    input: CreateOrderInput,
+    opts: PlaceOrderOptions,
+  ): Promise<WebOrder> {
     const skus = input.items.map((i) => i.sku);
     const repeated = findDuplicates(skus);
     if (repeated.length > 0) {
@@ -70,6 +99,14 @@ export class OrdersService {
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
         `credit:${customerId}`,
       ]);
+
+      if (opts.sourceRef) {
+        const existing = await this.findBySourceRef(client, orgId, opts.sourceRef);
+        if (existing) {
+          await client.query("COMMIT");
+          return existing;
+        }
+      }
 
       const cust = (
         await client.query<{
@@ -116,15 +153,17 @@ export class OrdersService {
       }));
       const total = sumUsd(lines.map((l) => lineTotalUsd(l.unitPrice, l.qty))).toFixed(2);
 
-      const credit = (
-        await client.query<{
-          ok: boolean;
-          credit_limit: string;
-          debt: string;
-          pending: string;
-          available: string;
-        }>(
-          `SELECT (c.current_debt_usd + pend.pending + $3::numeric <= c.credit_limit_usd) AS ok,
+      const credit = opts.skipCredit
+        ? null
+        : (
+            await client.query<{
+              ok: boolean;
+              credit_limit: string;
+              debt: string;
+              pending: string;
+              available: string;
+            }>(
+              `SELECT (c.current_debt_usd + pend.pending + $3::numeric <= c.credit_limit_usd) AS ok,
                   c.credit_limit_usd::text AS credit_limit,
                   c.current_debt_usd::text AS debt,
                   pend.pending::text AS pending,
@@ -136,11 +175,11 @@ export class OrdersService {
                WHERE org_id = $1 AND customer_id = $2 AND status = ANY($4::text[])
             ) pend
             WHERE c.id = $2 AND c.org_id = $1`,
-          [orgId, customerId, total, CREDIT_CONSUMING_STATUSES],
-        )
-      ).rows[0]!;
+              [orgId, customerId, total, CREDIT_CONSUMING_STATUSES],
+            )
+          ).rows[0]!;
 
-      if (!credit.ok) {
+      if (credit && !credit.ok) {
         throw new UnprocessableEntityException({
           code: "credit_limit_exceeded",
           message: "El pedido supera el límite de crédito disponible",
@@ -160,10 +199,23 @@ export class OrdersService {
       const inserted = (
         await client.query<{ id: string; created_at: Date }>(
           `INSERT INTO public.web_orders
-             (org_id, customer_id, status, total_usd, exchange_rate_used, items, notes)
-           VALUES ($1, $2, 'pending_sync', $3::numeric, $4::numeric, $5::jsonb, $6)
+             (org_id, customer_id, status, total_usd, exchange_rate_used, items, notes,
+              source_ref, channel, contact_name, contact_phone, pay_at_store)
+           VALUES ($1, $2, 'pending_sync', $3::numeric, $4::numeric, $5::jsonb, $6, $7, $8, $9, $10, $11)
            RETURNING id, created_at`,
-          [orgId, customerId, total, cust.rate, JSON.stringify(items), input.notes ?? null],
+          [
+            orgId,
+            customerId,
+            total,
+            cust.rate,
+            JSON.stringify(items),
+            input.notes ?? null,
+            opts.sourceRef ?? null,
+            opts.channel ?? "web",
+            opts.contact?.name ?? null,
+            opts.contact?.phone ?? null,
+            opts.payAtStore ?? false,
+          ],
         )
       ).rows[0]!;
       await client.query("COMMIT");
@@ -185,6 +237,46 @@ export class OrdersService {
     } finally {
       client.release();
     }
+  }
+
+  private async findBySourceRef(
+    client: { query: PoolClient["query"] },
+    orgId: string,
+    sourceRef: string,
+  ): Promise<WebOrder | null> {
+    const row = (
+      await client.query<{
+        id: string;
+        customer_code: string;
+        status: OrderStatus;
+        total_usd: string;
+        exchange_rate_used: string;
+        items: WebOrder["items"];
+        erp_order_reference: string | null;
+        notes: string | null;
+        created_at: Date;
+      }>(
+        `SELECT w.id, c.erp_customer_code AS customer_code, w.status, w.total_usd::text AS total_usd,
+                w.exchange_rate_used::text AS exchange_rate_used, w.items, w.erp_order_reference,
+                w.notes, w.created_at
+           FROM public.web_orders w
+           JOIN public.b2b_customers c ON c.org_id = w.org_id AND c.id = w.customer_id
+          WHERE w.org_id = $1 AND w.source_ref = $2`,
+        [orgId, sourceRef],
+      )
+    ).rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      customer_code: row.customer_code,
+      status: row.status,
+      total_usd: Number(row.total_usd),
+      exchange_rate_used: Number(row.exchange_rate_used),
+      items: row.items,
+      erp_order_reference: row.erp_order_reference,
+      notes: row.notes,
+      created_at: row.created_at.toISOString(),
+    };
   }
 
   /** Cliente del comprador. 404 si no es miembro (no se revela la organización); 403 si no es comprador. */

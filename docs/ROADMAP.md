@@ -329,16 +329,16 @@ Rama: `phase-18/whatsapp-bot`
 
 Producto aparte del de avisos. **Decisiones al inicio de la fase** (una sola tanda de preguntas): guion y tono de la conversación, qué puede hacer el bot (ver catálogo, pedir, consultar un pedido), cuándo pasa a una persona, y si el cliente se identifica por su teléfono registrado.
 
-- [ ] **18.1** Webhook entrante de WhatsApp Cloud API: verificación `hub.challenge`, firma `X-Hub-Signature-256` con el secreto de la app, idempotencia por id de mensaje, respuesta 200 inmediata y proceso asíncrono. Requiere URL pública con HTTPS (Fase 16).
-- [ ] **18.2** Vínculo teléfono → comprador y cliente: solo números registrados con consentimiento; los desconocidos reciben una respuesta fija y no se crea nada.
-- [ ] **18.3** Motor de conversación con estado en base de datos: buscar producto, armar el pedido, confirmar; **el precio, el total y el crédito los decide siempre la API** (el bot no manda precios).
-- [ ] **18.4** Respuestas con texto libre dentro de la ventana de 24 h y con plantilla fuera de ella; límites por teléfono (anti-abuso) y pasar a una persona.
-- [ ] **18.5** Panel: conversaciones y botón «tomar el control»; el simulador (`scripts/whatsapp-sim.mjs`) recibe y envía mensajes entrantes para las pruebas.
-- [ ] **18.6** E2E con el simulador y documentación `docs/whatsapp-bot.md`.
+- [x] **18.1** Webhook entrante de WhatsApp Cloud API: verificación `hub.challenge`, firma `X-Hub-Signature-256` con el secreto de la app, idempotencia por id de mensaje, respuesta 200 inmediata y proceso asíncrono. Requiere URL pública con HTTPS (Fase 16).
+- [x] **18.2** Vínculo teléfono → cliente. (a) Un número registrado con consentimiento se vincula a su comprador y cliente B2B (con crédito). (b) **Consumidor final** (decisión del usuario, 2026-12-01): si la tienda lo permite (`allow_consumers`), un número desconocido se registra por el propio chat con solo su nombre; sus pedidos van al cliente genérico «consumidor final» del ERP, **sin crédito** y a **pagar en la tienda**, con nombre y teléfono en el pedido. Si la tienda no lo permite, el desconocido recibe una respuesta fija con el enlace a `/registro` y no se crea nada.
+- [x] **18.3** Motor de conversación **guiado, de preguntas cerradas** (botones y listas; poco o nada que escribir), con estado en base de datos: categorías → productos → cantidad por botones → resumen → confirmar; también buscar escribiendo un nombre. **El precio, el total y el crédito los decide siempre la API** (el bot no manda precios).
+- [x] **18.4** Respuestas con texto libre dentro de la ventana de 24 h y con plantilla fuera de ella; límites por teléfono (anti-abuso) y pasar a una persona.
+- [x] **18.5** Panel: conversaciones y botón «tomar el control»; el simulador (`scripts/whatsapp-sim.mjs`) recibe y envía mensajes entrantes para las pruebas.
+- [x] **18.6** E2E con el simulador y documentación `docs/whatsapp-bot.md`.
 
 ### Gate 18
-- [ ] Una conversación completa en el simulador crea **un solo** pedido, con el precio y el crédito de la API; un mensaje duplicado o reintentado no lo duplica.
-- [ ] Firma inválida rechazada; un número sin consentimiento no recibe respuesta del bot; sin credenciales en el repositorio.
+- [x] Una conversación completa en el simulador crea **un solo** pedido, con el precio y el crédito de la API; un mensaje duplicado o reintentado no lo duplica.
+- [x] Firma inválida rechazada; un número desconocido solo recibe la respuesta fija (o el alta de consumidor final si la tienda lo permite) y **nunca un aviso proactivo** sin consentimiento; un consumidor final no tiene crédito; sin credenciales en el repositorio.
 
 ## Fase 19: Piloto real y producción
 Rama: `phase-19/pilot-and-production`

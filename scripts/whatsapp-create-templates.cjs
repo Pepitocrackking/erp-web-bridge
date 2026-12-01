@@ -1,5 +1,5 @@
 // Crea las plantillas de los avisos en la cuenta de WhatsApp de prueba. El token llega por entorno (WA_TOKEN); no se guarda.
-const { NOTIFICATION_TEMPLATES } = require("../packages/shared-types/dist/notifications.js");
+const { NOTIFICATION_TEMPLATES, CHAT_REOPEN_TEMPLATE } = require("../packages/shared-types/dist/notifications.js");
 const https = require("node:https");
 
 const WABA = process.env.WA_WABA;
@@ -23,7 +23,7 @@ function call(method, path, body) {
 (async () => {
   const existing = await call("GET", `/${WABA}/message_templates?fields=name,language,status&limit=100`);
   const have = new Set((existing.json.data || []).map((t) => `${t.name}/${t.language}`));
-  for (const t of NOTIFICATION_TEMPLATES) {
+  for (const t of [...NOTIFICATION_TEMPLATES, CHAT_REOPEN_TEMPLATE]) {
     if (have.has(`${t.defaultName}/${t.defaultLanguage}`)) {
       console.log(`= ${t.defaultName}: ya existe`);
       continue;

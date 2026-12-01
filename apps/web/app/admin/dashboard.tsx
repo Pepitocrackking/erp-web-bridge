@@ -248,6 +248,9 @@ export function AdminDashboard({
               Avisos por WhatsApp
             </ButtonLink>
           )}
+          <ButtonLink href="/admin/conversaciones" size="sm">
+            Conversaciones de WhatsApp
+          </ButtonLink>
           <ButtonLink href="/catalogo" size="sm">
             Catálogo
           </ButtonLink>
