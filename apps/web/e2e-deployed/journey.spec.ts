@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { devices, expect, test } from "@playwright/test";
 
 // Gate 17 (parte automática) contra la web DESPLEGADA: un comprador NUEVO completa solicitud de
@@ -31,7 +32,8 @@ const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 const stamp = Date.now().toString(36);
 const NEW_EMAIL = `viaje-17-${stamp}@example.test`;
-const NEW_PASSWORD = "Viaje17-clave-segura";
+// Contraseña desechable del usuario de prueba, distinta en cada corrida (el usuario se borra al terminar).
+const NEW_PASSWORD = `Viaje-${randomBytes(9).toString("hex")}`;
 const NOTE = `17.9 recorrido ${stamp}`;
 
 test.describe("recorrido de un comprador nuevo (teléfono emulado, nube)", () => {
