@@ -13,6 +13,7 @@ import { InternalModule } from "./internal/internal.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { OrdersModule } from "./orders/orders.module";
 import { SyncModule } from "./sync/sync.module";
+import { WhatsAppBotModule } from "./whatsapp-bot/whatsapp-bot.module";
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { SyncModule } from "./sync/sync.module";
     ExchangeRateModule,
     OrdersModule,
     NotificationsModule,
+    WhatsAppBotModule,
     InternalModule,
   ],
   controllers: [HealthController],

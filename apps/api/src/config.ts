@@ -65,6 +65,16 @@ export interface WhatsAppConfig {
   offlineAfterSeconds: number;
   /** WHATSAPP_SCHEDULER=false apaga la revisión periódica (las pruebas la invocan a mano). */
   schedulerEnabled: boolean;
+  /**
+   * WHATSAPP_APP_SECRET: secreto de la app de Meta con el que se firma cada webhook (`X-Hub-Signature-256`). Es un
+   * secreto: solo por entorno. Sin él, el webhook entrante no existe (404).
+   */
+  appSecret: string | null;
+  /**
+   * WHATSAPP_VERIFY_TOKEN: palabra que se escribe en el panel de Meta al registrar el webhook (`hub.verify_token`).
+   * Menos de 16 caracteres o vacío = verificación apagada (404).
+   */
+  verifyToken: string | null;
 }
 
 /** Conexión a PostgreSQL: tamaño del pool y CA propia para el TLS del pooler de Supabase. */
@@ -119,6 +129,13 @@ export const MIN_TICK_SECRET_LENGTH = 32;
 function parseTickSecret(raw: string | undefined): string | null {
   const value = raw?.trim();
   return value && value.length >= MIN_TICK_SECRET_LENGTH ? value : null;
+}
+
+/** Igual que el secreto del planificador: uno corto es adivinable, así que se rechaza en vez de aceptarse. */
+export const MIN_VERIFY_TOKEN_LENGTH = 16;
+function parseVerifyToken(raw: string | undefined): string | null {
+  const value = raw?.trim();
+  return value && value.length >= MIN_VERIFY_TOKEN_LENGTH ? value : null;
 }
 
 function parseTrustProxy(raw: string | undefined): boolean | number {
@@ -219,6 +236,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       expireHours: positiveInt(env.WHATSAPP_EXPIRE_HOURS, 24),
       offlineAfterSeconds: positiveInt(env.WHATSAPP_OFFLINE_AFTER_SECONDS, 180),
       schedulerEnabled: env.WHATSAPP_SCHEDULER?.trim().toLowerCase() !== "false",
+      appSecret: env.WHATSAPP_APP_SECRET?.trim() || null,
+      verifyToken: parseVerifyToken(env.WHATSAPP_VERIFY_TOKEN),
     },
   };
 }

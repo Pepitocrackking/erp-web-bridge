@@ -161,7 +161,18 @@ describe("loadConfig: WhatsApp", () => {
       expireHours: 24,
       offlineAfterSeconds: 180,
       schedulerEnabled: true,
+      appSecret: null,
+      verifyToken: null,
     });
+  });
+  it("WHATSAPP_APP_SECRET y WHATSAPP_VERIFY_TOKEN: el webhook solo se enciende con ambos bien formados", () => {
+    expect(loadConfig({ WHATSAPP_APP_SECRET: " s3cr3t " }).whatsapp.appSecret).toBe("s3cr3t");
+    expect(loadConfig({ WHATSAPP_APP_SECRET: "  " }).whatsapp.appSecret).toBeNull();
+    // El token de verificación es adivinable si es corto: se rechaza (queda apagado).
+    expect(loadConfig({ WHATSAPP_VERIFY_TOKEN: "a".repeat(15) }).whatsapp.verifyToken).toBeNull();
+    expect(loadConfig({ WHATSAPP_VERIFY_TOKEN: " " + "a".repeat(16) }).whatsapp.verifyToken).toBe(
+      "a".repeat(16),
+    );
   });
   it("las credenciales salen solo del entorno y se recortan", () => {
     const w = loadConfig({
