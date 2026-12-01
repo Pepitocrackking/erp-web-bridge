@@ -36,7 +36,7 @@ Los logs salen por stderr, en JSON por defecto (`log.format: text` para leerlos 
 El mismo `erp-agent.exe` se instala como servicio: arranca con Windows (arranque automático retrasado), se reinicia solo si falla y no necesita una sesión abierta.
 
 ```
-erp-agent service install -config C:\ProgramData\ErpAgent\agent.yaml   # consola de administrador
+erp-agent service install -config C:\ProgramData\ErpAgent\agent.yaml -encrypt-secrets   # consola de administrador
 erp-agent service start
 erp-agent service status
 erp-agent service stop
@@ -52,6 +52,8 @@ Diseño y garantías (probadas con `scripts/test-windows-service.ps1`):
 - **Logs:** sin stderr, escribe en `log.file`; si falta, en `erp-agent.log` junto a la base local. Los hitos y fallos van además al Visor de eventos de Windows (origen `ErpAgent`).
 - **Carpetas:** al instalar se crean la carpeta de la base local y la del log (si es otra) y la cuenta recibe permiso de modificación solo sobre ellas. Recomendado: `C:\ProgramData\ErpAgent\agent.yaml` con `store.path: data/agent.db`.
 - **Conexión al ERP:** usa el login restringido `erp_agent` de siempre; el servicio no cambia nada de la seguridad contable.
+
+**`-encrypt-secrets`** cifra con DPAPI (ver la sección siguiente) los secretos de `agent.yaml` **antes** de crear el servicio, así que nunca hay un servicio instalado con las credenciales en texto plano ni depende de que alguien recuerde `config encrypt` en el comercio. Es idempotente (reinstalar con el archivo ya cifrado no cambia nada) y, si el archivo cifrado no cargara de vuelta, no se instala nada. Sin esa opción la instalación funciona igual, pero **avisa** de qué secretos quedaron en texto plano (nunca muestra su valor) y cómo cifrarlos. La actualización automática del agente no necesita volver a cifrar: el archivo sigue en el mismo equipo.
 
 `service install` valida el `agent.yaml` **antes** de tocar el sistema y lista todos los problemas juntos. Con `-name` se pueden instalar varios agentes (por ejemplo, uno por empresa) en la misma máquina. En Linux y macOS el subcomando existe pero responde que solo funciona en Windows.
 

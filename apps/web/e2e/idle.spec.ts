@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { USERS, loginAndOpenCatalog, login } from "./helpers";
 
 // 17.6: cierre de sesión por inactividad (5 min). El lado del cliente se prueba con el reloj
@@ -15,6 +15,20 @@ async function activityCookie(context: BrowserContext) {
 
 async function setActivity(context: BrowserContext, ts: number) {
   await context.addCookies([{ name: COOKIE, value: String(ts), url: ORIGIN }]);
+}
+
+/**
+ * Deja la página «quieta» antes de fabricar una cookie de actividad vencida.
+ *
+ * Una pantalla con sesión sigue viva después de cargar: Next precarga los enlaces que ve (/carrito, /pedidos,
+ * /admin, cada categoría…) y esas peticiones de fondo pasan por el proxy como cualquier otra. Si una de ellas
+ * llega DESPUÉS de fabricar la cookie vieja, el servidor hace lo correcto (cierra la sesión y borra sus cookies) y
+ * la navegación del test, que sale detrás, llega ya sin sesión y aterriza en /login sin `?motivo=inactividad`.
+ * Era la intermitencia de ~1 de cada 12 corridas. En el producto no se pierde nada (una pestaña viva cierra por
+ * su propio temporizador, con aviso), así que la carrera es del test: sin página no hay peticiones de fondo.
+ */
+async function quiet(page: Page) {
+  await page.goto("about:blank");
 }
 
 test.describe("cierre de sesión por inactividad", () => {
@@ -127,6 +141,7 @@ test.describe("cookie de actividad (servidor)", () => {
     context,
   }) => {
     await loginAndOpenCatalog(page, USERS.customer);
+    await quiet(page);
     await setActivity(context, Date.now() - 6 * MIN);
 
     await page.goto("/catalogo");
@@ -141,6 +156,7 @@ test.describe("cookie de actividad (servidor)", () => {
 
   test("una cookie de hace 4 minutos todavía vale", async ({ page, context }) => {
     await loginAndOpenCatalog(page, USERS.customer);
+    await quiet(page);
     await setActivity(context, Date.now() - 4 * MIN);
     await page.goto("/catalogo");
     await expect(page).toHaveURL(/\/catalogo$/);
@@ -150,6 +166,7 @@ test.describe("cookie de actividad (servidor)", () => {
     await login(page, USERS.admin);
     await expect(page).toHaveURL(/\/catalogo$/);
     for (const path of ["/admin", "/carrito"]) {
+      await quiet(page);
       await setActivity(context, Date.now() - 10 * MIN);
       await page.goto(path);
       await expect(page).toHaveURL(/\/login\?motivo=inactividad$/);

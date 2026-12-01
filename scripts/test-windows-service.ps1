@@ -6,7 +6,7 @@
 .DESCRIPTION
   Necesita PowerShell como administrador, la API corriendo (por defecto en
   http://localhost:3001) y Supabase local con el seed (organización demo-mock).
-  Incluye el caso de un agent.yaml con los secretos cifrados con DPAPI (config encrypt).
+  Incluye la instalación con -encrypt-secrets (secretos cifrados con DPAPI desde el principio) y el aviso de texto plano.
   Usa el ERP simulado (mock), un nombre de servicio propio (ErpAgentTest) y una
   carpeta temporal en C:\ProgramData; al terminar lo borra todo.
 
@@ -75,9 +75,19 @@ log: { level: info, format: json }
   & $agent service install -name $ServiceName -config $bad 2>&1 | Out-Null
   Check (($LASTEXITCODE -ne 0) -and -not (ServiceExists)) "una configuración inválida no instala nada"
 
-  # 2. Instalar.
-  & $agent service install -name $ServiceName -config $cfg
-  Check (($LASTEXITCODE -eq 0) -and (ServiceExists)) "service install crea el servicio"
+  # 1b. Sin -encrypt-secrets, instalar AVISA de que quedan secretos en texto plano (Fase 21.2). Se prueba con un
+  #     servicio de otro nombre, que se desinstala enseguida.
+  $plainName = "$ServiceName-plano"
+  $plainOut = & $agent service install -name $plainName -config $cfg 2>&1 | Out-String
+  Check (($LASTEXITCODE -eq 0) -and ($plainOut -match "texto plano") -and ($plainOut -match "api\.api_key") -and ($plainOut -notmatch [regex]::Escape($ApiKey))) "instalar sin cifrar avisa de los secretos en texto plano (sin mostrarlos)" $plainOut
+  & $agent service uninstall -name $plainName | Out-Null
+  $txt0 = Get-Content $cfg -Raw
+  Check ($txt0 -match [regex]::Escape($ApiKey)) "sin -encrypt-secrets el archivo no se toca"
+
+  # 2. Instalar CON -encrypt-secrets: los secretos se cifran antes de crear el servicio.
+  $instOut = & $agent service install -name $ServiceName -config $cfg -encrypt-secrets 2>&1 | Out-String
+  Check (($LASTEXITCODE -eq 0) -and (ServiceExists)) "service install -encrypt-secrets crea el servicio" $instOut
+  Check (($instOut -match "cifrado") -and ($instOut -notmatch "texto plano")) "la instalación dice que cifró y no avisa de texto plano" $instOut
   $again = & $agent service install -name $ServiceName -config $cfg 2>&1
   Check ($LASTEXITCODE -ne 0) "instalar dos veces falla con un mensaje claro" ($again -join " ")
 
@@ -100,17 +110,12 @@ log: { level: info, format: json }
   Check ($sids -contains "S-1-5-19") "agent.yaml es legible por la cuenta del servicio (LocalService)" ($sids -join " ")
   Check (($sids | Where-Object { $_ -notin @("S-1-5-18", "S-1-5-32-544", "S-1-5-19") }).Count -eq 0) "solo SYSTEM, Administradores y LocalService tienen acceso" ($sids -join " ")
 
-  # 3b. Secretos cifrados con DPAPI (Fase 20.4): el archivo deja de tener la clave en texto, conserva sus permisos y el
-  #     servicio (LocalService) la descifra solo al arrancar.
-  $before = ($sids | Sort-Object) -join ","
-  $st0 = & $agent config status -config $cfg
-  Check (($LASTEXITCODE -eq 0) -and (($st0 -join " ") -match "EN TEXTO") -and (($st0 -join " ") -notmatch [regex]::Escape($ApiKey))) "config status muestra la clave en texto sin revelarla" ($st0 -join " ")
-  & $agent config encrypt -config $cfg | Out-Null
-  Check ($LASTEXITCODE -eq 0) "config encrypt cifra los secretos de agent.yaml"
+  # 3b. Secretos cifrados con DPAPI desde la instalación (Fase 21.2; el cifrado a mano es de la 20.4): el archivo no
+  #     tiene la clave en texto, `config status` no ve nada en texto y el servicio (LocalService) la descifra al arrancar.
   $txt = Get-Content $cfg -Raw
   Check (($txt -notmatch [regex]::Escape($ApiKey)) -and ($txt -match "dpapi:")) "agent.yaml ya no contiene la x-api-key en texto plano"
-  $sidsAfter = (Get-Acl $cfg).Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }
-  Check ((($sidsAfter | Sort-Object) -join ",") -eq $before) "cifrar conserva los permisos del archivo" ($sidsAfter -join " ")
+  $st1 = & $agent config status -config $cfg
+  Check (($LASTEXITCODE -eq 0) -and (($st1 -join " ") -notmatch "EN TEXTO") -and (($st1 -join " ") -match "cifrado")) "config status: todo cifrado" ($st1 -join " ")
   & $agent -selftest -config $cfg | Out-Null
   Check ($LASTEXITCODE -eq 0) "el ejecutable carga la configuración cifrada (-selftest)"
 

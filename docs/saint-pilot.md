@@ -84,7 +84,7 @@ erp-agent dry-run -config agent.yaml
 
 ## 4. Solo lectura en producción (catálogo)
 
-Con `orders.enabled: false`, arrancar el agente (`-once` primero, luego como servicio: `erp-agent service install`, ver `packages/erp-agent/README.md`) y
+Con `orders.enabled: false`, arrancar el agente (`-once` primero, luego como servicio: `erp-agent service install -config … -encrypt-secrets`, que cifra la `x-api-key` y la DSN con DPAPI para que no queden en texto plano en el comercio; ver `packages/erp-agent/README.md`) y
 comprobar en el panel: el catálogo coincide con Saint, la tasa y los precios en Bs son correctos, y un cambio de precio en Saint aparece en la web en el
 siguiente ciclo (por defecto 30 s). **Una semana de observación** antes del paso siguiente es razonable.
 
