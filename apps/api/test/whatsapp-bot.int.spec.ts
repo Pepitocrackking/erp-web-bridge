@@ -148,7 +148,7 @@ describe("bot de pedidos por WhatsApp, de punta a punta (Postgres real)", () => 
        VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
       [s.orgId, s.phoneNumberId, wa, phone, type, JSON.stringify(payload)],
     );
-    if (opts.run !== false) await processor.run();
+    if (opts.run !== false) await processor.run({ orgId: s.orgId });
     return replies(wa);
   }
 
@@ -394,7 +394,7 @@ describe("bot de pedidos por WhatsApp, de punta a punta (Postgres real)", () => 
           JSON.stringify({ interactive: { button_reply: { id: "cart:confirm" } } }),
         ],
       );
-      await processor.run();
+      await processor.run({ orgId: s.orgId });
       const first = await replies(wa);
       expect(textOf(first)).toContain("¡Pedido recibido!");
       expect(await orders(s)).toHaveLength(1);
@@ -404,8 +404,8 @@ describe("bot de pedidos por WhatsApp, de punta a punta (Postgres real)", () => 
         `UPDATE public.whatsapp_inbound SET status = 'pending' WHERE wa_message_id = $1`,
         [wa],
       );
-      await processor.run();
-      await processor.run();
+      await processor.run({ orgId: s.orgId });
+      await processor.run({ orgId: s.orgId });
       expect(await orders(s)).toHaveLength(1);
       expect(await replies(wa)).toEqual(first); // las respuestas originales siguen siendo las únicas
     });
@@ -430,8 +430,8 @@ describe("bot de pedidos por WhatsApp, de punta a punta (Postgres real)", () => 
           [s.orgId, s.phoneNumberId, wa, phone, JSON.stringify(payload)],
         );
       }
-      await Promise.all([processor.run(), processor.run(), processor.run()]);
-      await processor.run(); // lo que otro proceso dejó por estar ocupado
+      await Promise.all([1, 2, 3].map(() => processor.run({ orgId: s.orgId })));
+      await processor.run({ orgId: s.orgId }); // lo que otro proceso dejó por estar ocupado
       const done = await pool.query(
         `SELECT count(*)::int AS n FROM public.whatsapp_inbound WHERE org_id = $1 AND status = 'done'`,
         [s.orgId],
@@ -472,7 +472,7 @@ describe("bot de pedidos por WhatsApp, de punta a punta (Postgres real)", () => 
           ORDER BY r.ord`,
         [JSON.stringify(rows), s.orgId],
       );
-      await processor.run();
+      await processor.run({ orgId: s.orgId });
       expect((await conversation(s, phone)).context.cart).toEqual([
         { sku: "HAR1", name: "Harina de maíz 1kg", quantity: 5 },
       ]);
@@ -601,7 +601,7 @@ describe("bot de pedidos por WhatsApp, de punta a punta (Postgres real)", () => 
     await buyer(s, phone);
     const out = await say(s, phone, { text: "hola" }, { run: false });
     expect(out).toEqual([]); // todavía no se procesó
-    const res = await processor.run();
+    const res = await processor.run({ orgId: s.orgId });
     expect(res.processed).toBeGreaterThanOrEqual(1);
   });
 });

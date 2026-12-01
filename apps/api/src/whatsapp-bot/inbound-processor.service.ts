@@ -127,16 +127,17 @@ export class InboundProcessor implements OnModuleInit, OnModuleDestroy {
     return { ...inbound, outbound: await this.sender.run() };
   }
 
-  async run(): Promise<ProcessResult> {
+  /** `orgId` restringe la pasada a una organización (las pruebas; el tick las atiende todas). */
+  async run(opts: { orgId?: string } = {}): Promise<ProcessResult> {
     const result: ProcessResult = { processed: 0, failed: 0 };
     const { rows: keys } = await this.db.pool.query<{ org_id: string; from_phone: string }>(
       `SELECT org_id, from_phone
          FROM public.whatsapp_inbound
-        WHERE status = 'pending'
+        WHERE status = 'pending' AND ($2::uuid IS NULL OR org_id = $2)
         GROUP BY org_id, from_phone
         ORDER BY min(seq)
         LIMIT $1`,
-      [MAX_CONVERSATIONS_PER_TICK],
+      [MAX_CONVERSATIONS_PER_TICK, opts.orgId ?? null],
     );
     for (const key of keys) {
       for (let i = 0; i < MAX_MESSAGES_PER_CONVERSATION; i += 1) {

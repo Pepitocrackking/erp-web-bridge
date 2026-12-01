@@ -181,7 +181,7 @@ describe("envío del bot por WhatsApp (Postgres real, cliente falso)", () => {
          VALUES ($1, $2, $3, $4, 'text', '{"text":{"body":"hola"}}')`,
         [s.orgId, s.phoneNumberId, wa, phone],
       );
-      await processor.run();
+      await processor.run({ orgId: s.orgId });
       const res = await sender.run({ orgId: s.orgId });
       expect(res.sent).toBeGreaterThan(0);
       expect(chat.calls.length).toBe(res.sent);
@@ -462,7 +462,7 @@ describe("envío del bot por WhatsApp (Postgres real, cliente falso)", () => {
            VALUES ($1, $2, $3, $4, 'text', $5::jsonb)`,
           [s.orgId, s.phoneNumberId, wa, phone, JSON.stringify({ text: { body: `m${n}` } })],
         );
-        await processor.run();
+        await processor.run({ orgId: s.orgId });
         return (
           await pool.query(
             `SELECT i.status, (SELECT count(*)::int FROM public.whatsapp_outbound o WHERE o.inbound_id = i.id) AS replies,

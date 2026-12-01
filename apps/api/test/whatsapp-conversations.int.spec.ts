@@ -98,7 +98,7 @@ describe("panel de conversaciones del bot (Postgres real)", () => {
        VALUES ($1, $2, $3, $4, 'text', $5::jsonb)`,
       [w.orgId, w.pn, `wamid.${randomUUID()}`, phone, JSON.stringify({ text: { body } })],
     );
-    await processor.run();
+    await processor.run({ orgId: w.orgId });
   }
   const url = (w: World, tail = "") => `/v1/orgs/${w.orgId}/whatsapp/conversations${tail}`;
   const get = (w: World, tail = "", token = w.token) =>
