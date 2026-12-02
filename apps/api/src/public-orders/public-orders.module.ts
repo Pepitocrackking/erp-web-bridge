@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { OrdersModule } from "../orders/orders.module";
 import { PricingModule } from "../pricing/pricing.module";
+import { PublicOrderLimiter } from "./public-order-limiter";
 import { PublicOrdersController } from "./public-orders.controller";
 import { PublicOrdersService } from "./public-orders.service";
 
@@ -8,6 +9,6 @@ import { PublicOrdersService } from "./public-orders.service";
 @Module({
   imports: [OrdersModule, PricingModule],
   controllers: [PublicOrdersController],
-  providers: [PublicOrdersService],
+  providers: [PublicOrdersService, PublicOrderLimiter],
 })
 export class PublicOrdersModule {}

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import {
   lineTotalUsd,
@@ -11,6 +12,7 @@ import {
 import { DatabaseService } from "../database/database.module";
 import { OrdersService } from "../orders/orders.service";
 import { PricingService } from "../pricing/pricing.service";
+import { PublicOrderLimiter } from "./public-order-limiter";
 import { FOLD, likePattern, searchWords } from "../whatsapp-bot/conversation/pg-catalog";
 
 /** Una tienda que acepta pedidos públicos, con lo que hace falta para atenderlos. */
@@ -52,6 +54,7 @@ export class PublicOrdersService {
     private readonly db: DatabaseService,
     private readonly pricing: PricingService,
     private readonly orders: OrdersService,
+    private readonly limiter: PublicOrderLimiter,
   ) {}
 
   private async storeOf(slug: string): Promise<PublicStore> {
@@ -216,6 +219,22 @@ export class PublicOrdersService {
 
   async placeOrder(slug: string, input: PublicOrderParsed): Promise<PublicOrderResult> {
     const store = await this.storeOf(slug);
+
+    // Campo trampa: un robot lo rellena. Se le contesta como si se hubiera recibido y no se crea nada.
+    if (input.website !== undefined && input.website.trim() !== "") {
+      this.log.warn(`campo trampa lleno en ${store.slug}: pedido descartado`);
+      return {
+        reference: randomBytes(4).toString("hex").toUpperCase(),
+        status: "received",
+        items: [],
+        total_usd: 0,
+        total_bs: 0,
+        rate_bs: store.rateBs,
+        pay_at_store: true,
+        duplicate: false,
+      };
+    }
+
     const sourceRef = `pub:${input.idempotencyKey}`;
 
     const existed =
@@ -225,6 +244,9 @@ export class PublicOrdersService {
           [store.orgId, sourceRef],
         )
       ).rowCount === 1;
+
+    // Un reintento con la misma clave no cuenta: el primero ya gastó su golpe y el segundo no crea nada.
+    if (!existed) await this.limiter.consume(store.orgId, input.document, input.phone);
 
     const customerId = await this.customerFor(store, input.document);
     const order = await this.orders.place(

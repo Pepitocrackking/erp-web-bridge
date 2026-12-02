@@ -131,6 +131,11 @@ export const publicOrderInputSchema = z.strictObject({
     )
     .optional(),
   idempotencyKey: z.uuid(),
+  /**
+   * Campo trampa: la página lo deja oculto y vacío. Un robot que rellena todo lo que ve lo llena; entonces la API
+   * contesta como si hubiera recibido el pedido y no crea nada.
+   */
+  website: z.string().max(200).optional(),
 });
 export type PublicOrderInput = z.input<typeof publicOrderInputSchema>;
 export type PublicOrderParsed = z.output<typeof publicOrderInputSchema>;

@@ -48,6 +48,26 @@ describe("loadConfig", () => {
     ).toBe("a".repeat(32));
   });
 
+  it("pedidos públicos: límites por defecto y valores inválidos que caen al defecto", () => {
+    expect(loadConfig({}).publicOrders).toEqual({
+      windowSeconds: 3600,
+      docLimit: 6,
+      phoneLimit: 10,
+      orgLimit: 300,
+    });
+    expect(
+      loadConfig({
+        PUBLIC_ORDER_WINDOW_MINUTES: "30",
+        PUBLIC_ORDER_DOC_LIMIT: "2",
+        PUBLIC_ORDER_PHONE_LIMIT: "3",
+        PUBLIC_ORDER_ORG_LIMIT: "50",
+      }).publicOrders,
+    ).toEqual({ windowSeconds: 1800, docLimit: 2, phoneLimit: 3, orgLimit: 50 });
+    for (const bad of ["0", "-1", "abc", "1.5", ""]) {
+      expect(loadConfig({ PUBLIC_ORDER_DOC_LIMIT: bad }).publicOrders.docLimit).toBe(6);
+    }
+  });
+
   it("RATE_LIMIT_STORE: memoria por defecto; solo «postgres» activa el contador compartido", () => {
     expect(loadConfig({}).rateLimit.store).toBe("memory");
     expect(loadConfig({ RATE_LIMIT_STORE: "postgres" }).rateLimit.store).toBe("postgres");

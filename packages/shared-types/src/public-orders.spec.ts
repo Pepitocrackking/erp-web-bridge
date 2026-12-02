@@ -121,6 +121,16 @@ describe("publicOrderInputSchema", () => {
     }
   });
 
+  it("admite el campo trampa `website` (vacío o lleno; la API decide qué hacer)", () => {
+    expect(publicOrderInputSchema.parse({ ...base, website: "" }).website).toBe("");
+    expect(publicOrderInputSchema.parse({ ...base, website: "http://spam" }).website).toBe(
+      "http://spam",
+    );
+    expect(publicOrderInputSchema.safeParse({ ...base, website: "x".repeat(201) }).success).toBe(
+      false,
+    );
+  });
+
   it("la clave de idempotencia debe ser un UUID", () => {
     expect(publicOrderInputSchema.safeParse({ ...base, idempotencyKey: "123" }).success).toBe(
       false,

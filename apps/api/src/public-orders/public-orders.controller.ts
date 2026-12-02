@@ -7,6 +7,7 @@ import {
   Param,
   Post,
   Query,
+  Res,
 } from "@nestjs/common";
 import { ApiQuery } from "@nestjs/swagger";
 import {
@@ -22,6 +23,7 @@ import {
 import { ApiEndpoint } from "../common/openapi";
 import { RateLimit } from "../common/rate-limit";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
+import { PublicOrderRateLimited } from "./public-order-limiter";
 import { PublicOrdersService } from "./public-orders.service";
 
 /** Un slug válido (minúsculas, números y guiones); cualquier otra cosa es «tienda no encontrada», sin más detalle. */
@@ -76,16 +78,26 @@ export class PublicOrdersController {
       "cuatro: así la respuesta no delata si el documento es de un cliente del ERP). Si el documento es de un " +
       "cliente activo, el pedido queda a su nombre; si no, en el cliente genérico de la tienda. El precio es el " +
       "público en los dos casos. No valida crédito: se paga en la tienda. Reintentar con la misma " +
-      "`idempotencyKey` devuelve el mismo pedido (`duplicate: true`). Nunca devuelve datos del cliente del ERP.",
+      "`idempotencyKey` devuelve el mismo pedido (`duplicate: true`). Nunca devuelve datos del cliente del ERP. " +
+      "Límites: por IP, y por cédula, teléfono y tienda por hora (429 con `Retry-After`); el cuerpo no puede pasar de 16 KB. " +
+      "`website` es un campo trampa: debe ir vacío.",
     auth: "none",
     body: publicOrderInputSchema,
     response: { status: 201, description: "Pedido recibido", schema: publicOrderResultSchema },
     errors: [400, 404, 422, 429],
   })
-  create(
+  async create(
     @Param("slug") slug: string,
     @Body(new ZodValidationPipe(publicOrderInputSchema)) body: PublicOrderParsed,
+    @Res({ passthrough: true }) res: { setHeader(name: string, value: string): unknown },
   ): Promise<PublicOrderResult> {
-    return this.service.placeOrder(slugOf(slug), body);
+    try {
+      return await this.service.placeOrder(slugOf(slug), body);
+    } catch (err) {
+      if (err instanceof PublicOrderRateLimited) {
+        res.setHeader("Retry-After", String(err.retryAfterSeconds));
+      }
+      throw err;
+    }
   }
 }

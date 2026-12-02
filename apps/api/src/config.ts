@@ -107,6 +107,21 @@ export interface InternalConfig {
   tickSecret: string | null;
 }
 
+/**
+ * Límites de los pedidos públicos (Fase 22.2), además del límite por IP de todas las rutas. Se cuentan en la base
+ * (compartidos entre instancias) con claves HASHEADAS: la cédula y el teléfono no se guardan en claro.
+ */
+export interface PublicOrdersConfig {
+  /** PUBLIC_ORDER_WINDOW_MINUTES: ventana de conteo. */
+  windowSeconds: number;
+  /** PUBLIC_ORDER_DOC_LIMIT: pedidos por cédula o RIF y tienda dentro de la ventana (frena el spam a nombre de otro). */
+  docLimit: number;
+  /** PUBLIC_ORDER_PHONE_LIMIT: pedidos por teléfono y tienda dentro de la ventana. */
+  phoneLimit: number;
+  /** PUBLIC_ORDER_ORG_LIMIT: pedidos públicos por tienda y ventana: tope de lo que puede llegar al ERP por esta vía. */
+  orgLimit: number;
+}
+
 export interface AppConfig {
   internal: InternalConfig;
   databaseUrl: string;
@@ -121,6 +136,7 @@ export interface AppConfig {
   /** Emisor exigido en el claim `iss` (SUPABASE_JWT_ISSUER). Vacío = no se comprueba. */
   jwtIssuer: string | null;
   rateLimit: RateLimitConfig;
+  publicOrders: PublicOrdersConfig;
   /**
    * Cuántos proxies de confianza hay delante de la API (TRUST_PROXY). Apagado por defecto: así
    * un cliente no puede saltarse el rate limit inventando la cabecera X-Forwarded-For.
@@ -224,6 +240,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       default: positiveInt(env.RATE_LIMIT_DEFAULT, 120),
       sync: positiveInt(env.RATE_LIMIT_SYNC, 60),
       strict: positiveInt(env.RATE_LIMIT_STRICT, 20),
+    },
+    publicOrders: {
+      windowSeconds: positiveInt(env.PUBLIC_ORDER_WINDOW_MINUTES, 60) * 60,
+      docLimit: positiveInt(env.PUBLIC_ORDER_DOC_LIMIT, 6),
+      phoneLimit: positiveInt(env.PUBLIC_ORDER_PHONE_LIMIT, 10),
+      orgLimit: positiveInt(env.PUBLIC_ORDER_ORG_LIMIT, 300),
     },
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
     docsEnabled: env.DOCS_ENABLED?.trim().toLowerCase() !== "false",
