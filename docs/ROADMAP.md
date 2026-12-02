@@ -403,12 +403,12 @@ Decisiones del usuario (2026-12-02, ya resueltas, no volver a preguntar): (1) **
 - [ ] **22.6** *(opcional, solo si el usuario lo confirma tras ver la demostración del bot)* **El bot de WhatsApp identifica por cédula o RIF** en vez de por teléfono, con la misma lógica de 22.1. Depende de Meta para probarse de verdad; con el simulador sí se prueba.
 
 ### Gate 22
-- [ ] Una persona sin cuenta pide por `/pedir/<slug>` con una cédula nueva y el borrador llega a Saint con su nombre, cédula y teléfono (agente real contra el sandbox).
-- [ ] Con la cédula de un cliente de Saint, el borrador queda a nombre de ese cliente y la respuesta pública no muestra nada de él.
-- [ ] El abuso se frena: ráfagas, documentos inválidos, enumeración de cédulas y cuerpos enormes, sin crear pedidos de más.
-- [ ] El vendedor hace un pedido a nombre de un cliente desde el panel.
-- [ ] Lighthouse en `/pedir/<slug>` en teléfono: rendimiento, accesibilidad y buenas prácticas de 90 o más.
-- [ ] Las tablas fiscales del sandbox de Saint no cambian.
+- [x] Una persona sin cuenta pide por `/pedir/<slug>` con una cédula nueva y el borrador llega a Saint con su nombre, cédula y teléfono (agente real contra el sandbox).
+- [x] Con la cédula de un cliente de Saint, el borrador queda a nombre de ese cliente y la respuesta pública no muestra nada de él.
+- [x] El abuso se frena: ráfagas, documentos inválidos, enumeración de cédulas y cuerpos enormes, sin crear pedidos de más.
+- [x] El vendedor hace un pedido a nombre de un cliente desde el panel.
+- [x] Lighthouse en `/pedir/<slug>` en teléfono: rendimiento, accesibilidad y buenas prácticas de 90 o más.
+- [x] Las tablas fiscales del sandbox de Saint no cambian.
 
 ## Backlog posterior
 - **«Repetir último pedido» en el bot de WhatsApp** (antes 21.3): botón en el menú que arma el carrito con las líneas del último pedido del cliente (solo SKU y cantidades; precio y crédito los decide la API) y lo lleva al resumen para confirmar. Pruebas del motor, E2E con el simulador y mención en `docs/whatsapp-bot.md`. Hacerla cuando Meta libere la cuenta.

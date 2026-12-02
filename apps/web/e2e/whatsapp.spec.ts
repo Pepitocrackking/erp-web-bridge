@@ -360,17 +360,19 @@ test.describe.serial("Gate 14: avisos por WhatsApp (simulador)", () => {
     // Se corrige la plantilla (restaurándola) y se reintenta desde el panel: sale, una sola vez.
     await tpl.getByRole("button", { name: "Restaurar" }).click();
     await expect(page.getByRole("status")).toContainText("Plantilla restaurada");
+    // El reintento reenvía con el nombre que quedó guardado en el aviso (el viejo): sigue sin existir, así que se
+    // comprueba el camino completo corrigiendo también el nombre del aviso fallido ANTES de reintentar. (Hacerlo
+    // después dejaba un hueco: si el despachador lo tomaba entre el clic y la corrección, fallaba otra vez con 132001
+    // y ya no estaba pendiente, así que nunca salía; bajo la carga de la suite completa ese hueco se notaba.)
+    psql(
+      `update public.notification_outbox set template_name = 'erp_bridge_nuevo_pedido' where org_id = '${org}' and status = 'failed'`,
+    );
     await page
       .locator('[data-testid="wa-log-row"][data-status="failed"]')
       .first()
       .getByRole("button", { name: "Reintentar" })
       .click();
     await expect(page.getByRole("status")).toContainText("volvió a la cola");
-    // El reintento reenvía con el nombre que quedó guardado en el aviso (el viejo): sigue sin existir, así que se
-    // comprueba el camino completo corrigiendo también el nombre del aviso encolado.
-    psql(
-      `update public.notification_outbox set template_name = 'erp_bridge_nuevo_pedido' where org_id = '${org}' and status = 'pending'`,
-    );
     await expect.poll(async () => (await to(STAFF_PHONE)).length, { timeout: 20_000 }).toBe(1);
     await settle(page);
     expect(await to(STAFF_PHONE)).toHaveLength(1);
