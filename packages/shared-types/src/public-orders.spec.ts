@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   PUBLIC_ORDER_MAX_LINES,
   cleanPersonName,
@@ -8,7 +9,8 @@ import {
   publicOrderInputSchema,
 } from "./index";
 
-const KEY = "3f2b8c1e-5d4a-4b6c-9e7f-1a2b3c4d5e6f";
+// Un UUID distinto en cada corrida: sin literales que parezcan claves (gitleaks los marca).
+const KEY = randomUUID();
 const base = {
   document: "V-12.345.678",
   firstName: "María José",
