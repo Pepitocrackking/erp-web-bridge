@@ -2250,3 +2250,39 @@ describe("pedidos públicos: ajustes y canal (Fase 22.1)", () => {
       }
     }));
 });
+
+describe("pedidos del vendedor: canal y autor (Fase 22.4)", () => {
+  const insert = (c, channel, createdBy) =>
+    attempt(
+      c,
+      `INSERT INTO public.web_orders (org_id, customer_id, total_usd, exchange_rate_used, items, channel, created_by)
+       VALUES ($1, $2, 1, 1, '[{"sku":"A","quantity":1,"unit_price_usd":1}]'::jsonb, $3, $4)`,
+      [ORG_A, C_A1, channel, createdBy],
+    );
+
+  it("el canal staff admite autor; ningún otro canal lo admite; un canal inventado no entra", () =>
+    withTenants(async (c) => {
+      assert.equal((await insert(c, "staff", U_STAFF_A)).rowCount, 1);
+      assert.equal((await insert(c, "staff", null)).rowCount, 1);
+      assert.equal((await insert(c, "web", U_STAFF_A)).error?.code, "23514");
+      assert.equal((await insert(c, "web_public", U_STAFF_A)).error?.code, "23514");
+      assert.equal((await insert(c, "mostrador", null)).error?.code, "23514");
+    }));
+
+  it("el autor debe ser un usuario real, y si se borra el usuario el pedido se conserva", () =>
+    withTenants(async (c) => {
+      assert.equal(
+        (await insert(c, "staff", "99999999-9999-4999-8999-999999999999")).error?.code,
+        "23503",
+      );
+      assert.equal((await insert(c, "staff", U_STAFF_A)).rowCount, 1);
+      await c.query(`DELETE FROM public.org_members WHERE user_id = $1`, [U_STAFF_A]);
+      await c.query(`DELETE FROM auth.users WHERE id = $1`, [U_STAFF_A]);
+      const left = await c.query(
+        `SELECT created_by FROM public.web_orders WHERE org_id = $1 AND channel = 'staff'`,
+        [ORG_A],
+      );
+      assert.equal(left.rowCount, 1);
+      assert.equal(left.rows[0].created_by, null);
+    }));
+});

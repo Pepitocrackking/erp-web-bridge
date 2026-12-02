@@ -223,3 +223,55 @@ export const publicQuoteSchema = z.object({
   rate_bs: z.number(),
 });
 export type PublicQuote = z.infer<typeof publicQuoteSchema>;
+
+/**
+ * Pedidos que toma el personal a nombre de un cliente (Fase 22.4). Solo SKU y cantidad: el precio es el de la lista del
+ * cliente y lo fija el servidor. `idempotencyKey` hace seguro reintentar.
+ */
+export const STAFF_ORDER_MAX_LINES = 200;
+export const staffOrderInputSchema = z.strictObject({
+  customerId: z.uuid(),
+  items: z
+    .array(
+      z.strictObject({
+        sku: z.string().trim().min(1).max(100),
+        quantity: z.number().int().positive().max(ORDER_MAX_QUANTITY),
+      }),
+    )
+    .min(1)
+    .max(STAFF_ORDER_MAX_LINES),
+  note: z.string().trim().min(1).max(PUBLIC_ORDER_NOTE_MAX).optional(),
+  idempotencyKey: z.uuid(),
+});
+export type StaffOrderInput = z.infer<typeof staffOrderInputSchema>;
+
+export const staffQuoteInputSchema = z.strictObject({
+  customerId: z.uuid(),
+  items: staffOrderInputSchema.shape.items,
+});
+export type StaffQuoteInput = z.infer<typeof staffQuoteInputSchema>;
+
+/** Búsqueda de clientes del panel: por cédula o RIF, razón social o código del ERP. */
+export const staffCustomerSearchSchema = z.strictObject({
+  q: z.string().trim().min(2).max(80),
+});
+export const staffCustomerSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  tax_id: z.string(),
+});
+export const staffCustomerResultsSchema = z.object({ customers: z.array(staffCustomerSchema) });
+export type StaffCustomer = z.infer<typeof staffCustomerSchema>;
+
+/** Respuesta de crear un pedido a nombre de un cliente. */
+export const staffOrderResultSchema = z.object({
+  reference: z.string(),
+  customer_name: z.string(),
+  items: publicOrderResultSchema.shape.items,
+  total_usd: z.number(),
+  total_bs: z.number(),
+  rate_bs: z.number(),
+  duplicate: z.boolean(),
+});
+export type StaffOrderResult = z.infer<typeof staffOrderResultSchema>;

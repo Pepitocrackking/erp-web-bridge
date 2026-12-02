@@ -80,6 +80,9 @@ describe("documentación OpenAPI", () => {
         "GET /v1/public/orgs/{slug}/catalog",
         "POST /v1/public/orgs/{slug}/orders",
         "POST /v1/public/orgs/{slug}/quote",
+        "GET /v1/orgs/{orgId}/staff-orders/customers",
+        "POST /v1/orgs/{orgId}/staff-orders/quote",
+        "POST /v1/orgs/{orgId}/staff-orders",
         "POST /v1/sync/products",
         "POST /v1/sync/customers",
         "POST /v1/agent/heartbeat",
@@ -140,6 +143,9 @@ describe("documentación OpenAPI", () => {
       "/v1/orgs/{orgId}/whatsapp/conversations/{phone}/messages",
       "/v1/orgs/{orgId}/orders",
       "/v1/orgs/{orgId}/orders/{orderId}/retry",
+      "/v1/orgs/{orgId}/staff-orders/customers",
+      "/v1/orgs/{orgId}/staff-orders/quote",
+      "/v1/orgs/{orgId}/staff-orders",
     ];
     for (const [path, methods] of Object.entries(doc.paths)) {
       for (const op of Object.values(methods)) {

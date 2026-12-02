@@ -13,6 +13,8 @@ import {
   fetchCustomers,
   fetchOrgStatus,
   canRetryOrder,
+  channelLabel,
+  contactSummary,
   mergeById,
   orderErrorText,
   orderStatusLabel,
@@ -248,6 +250,14 @@ export function AdminDashboard({
               Avisos por WhatsApp
             </ButtonLink>
           )}
+          <ButtonLink href="/admin/pedir" size="sm">
+            Pedir por un cliente
+          </ButtonLink>
+          {canSetRate && (
+            <ButtonLink href="/admin/pedidos-publicos" size="sm">
+              Pedidos públicos
+            </ButtonLink>
+          )}
           <ButtonLink href="/admin/conversaciones" size="sm">
             Conversaciones de WhatsApp
           </ButtonLink>
@@ -409,7 +419,19 @@ export function AdminDashboard({
                 {orders.map((o) => (
                   <tr key={o.id} className="border-b border-slate-200" data-order-id={o.id}>
                     <td className="py-2 font-mono text-xs">{o.id.slice(0, 8)}</td>
-                    <td>{customerName.get(o.customerId) ?? "—"}</td>
+                    <td>
+                      {customerName.get(o.customerId) ?? "—"}
+                      {o.channel !== "web" && (
+                        <p className="mt-1 text-xs text-slate-700" data-testid="order-channel">
+                          {channelLabel(o.channel)}
+                        </p>
+                      )}
+                      {contactSummary(o) && (
+                        <p className="text-xs text-slate-700" data-testid="order-contact">
+                          {contactSummary(o)}
+                        </p>
+                      )}
+                    </td>
                     <td>
                       {formatUsd(o.totalUsd)}
                       <br />
