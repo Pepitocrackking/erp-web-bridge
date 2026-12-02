@@ -9,6 +9,10 @@
  * de inactividad, entra de nuevo antes de cada pantalla.
  *
  *   node scripts/lighthouse-audit.mjs [--out docs/evidence/phase-17-lighthouse.json] [--base http://localhost:3100]
+ *   node scripts/lighthouse-audit.mjs --path /pedir/mi-tienda [--categories accessibility,performance,best-practices,pwa]
+ *
+ * Con `--path` mide solo esa pantalla pública (sin sesión) y con `--categories` elige qué medir (por defecto,
+ * accesibilidad y PWA). Cada categoría pedida debe sacar 90 o más; PWA, 100.
  *
  * Código de salida: 0 si todas cumplen (accesibilidad >= 90 y PWA 100), 1 si alguna no, 2 si no se pudo medir.
  */
@@ -27,12 +31,14 @@ const arg = (name, fallback) => {
 };
 const BASE = arg("--base", "http://localhost:3100");
 const OUT = arg("--out", null);
+const CATEGORIES = arg("--categories", "accessibility,pwa");
+const ONLY_PATH = arg("--path", null);
 const MIN_A11Y = 0.9;
 const PASSWORD = "demo1234";
 const CUSTOMER = "cliente@demo-saint.test";
 const ADMIN = "admin@demo-saint.test";
 
-const PAGES = [
+const ALL_PAGES = [
   { path: "/login", user: null, name: "Entrar" },
   { path: "/registro", user: null, name: "Crear cuenta" },
   { path: "/catalogo", user: CUSTOMER, name: "Catálogo (comprador)" },
@@ -43,6 +49,8 @@ const PAGES = [
   { path: "/admin/precios", user: ADMIN, name: "Precios y listas" },
   { path: "/admin/notificaciones", user: ADMIN, name: "Avisos por WhatsApp (panel)" },
 ];
+
+const PAGES = ONLY_PATH ? [{ path: ONLY_PATH, user: null, name: ONLY_PATH }] : ALL_PAGES;
 
 const chromePath =
   process.env.CHROME_PATH ??
@@ -87,7 +95,7 @@ function lighthouse(url, cookie, file) {
     "dlx",
     "lighthouse@11",
     url,
-    "--only-categories=accessibility,pwa",
+    `--only-categories=${CATEGORIES}`,
     "--output=json",
     `--output-path=${file}`,
     "--quiet",
@@ -122,12 +130,18 @@ for (const [i, page] of PAGES.entries()) {
   try {
     const cookie = page.user ? await sessionCookie(page.user) : null;
     const report = lighthouse(`${BASE}${page.path}`, cookie, join(workdir, `r${i}.json`));
-    const a11y = report.categories.accessibility.score;
+    const a11y = report.categories.accessibility?.score ?? null;
     const pwa = report.categories.pwa?.score ?? null;
+    const extra = Object.fromEntries(
+      ["performance", "best-practices"]
+        .filter((c) => report.categories[c])
+        .map((c) => [c, report.categories[c].score]),
+    );
     const failed = Object.values(report.audits)
       .filter((a) => a.score !== null && a.score < 1 && a.scoreDisplayMode !== "informative")
       .filter((a) =>
-        [...report.categories.accessibility.auditRefs, ...(report.categories.pwa?.auditRefs ?? [])]
+        Object.values(report.categories)
+          .flatMap((c) => c.auditRefs)
           .map((r) => r.id)
           .includes(a.id),
       )
@@ -137,21 +151,33 @@ for (const [i, page] of PAGES.entries()) {
         score: a.score,
         items: (a.details?.items ?? []).slice(0, 5).map((it) => it.node?.snippet ?? it.node?.selector ?? ""),
       }));
-    results.push({ ...page, finalUrl: report.finalDisplayedUrl, a11y, pwa, failed });
-    process.stderr.write(`accesibilidad ${Math.round(a11y * 100)}, PWA ${pwa === null ? "n/d" : Math.round(pwa * 100)}\n`);
+    results.push({ ...page, finalUrl: report.finalDisplayedUrl, a11y, pwa, extra, failed });
+    const more = Object.entries(extra)
+      .map(([k, v]) => `${k} ${Math.round(v * 100)}`)
+      .join(", ");
+    process.stderr.write(
+      `accesibilidad ${a11y === null ? "n/d" : Math.round(a11y * 100)}, PWA ${pwa === null ? "n/d" : Math.round(pwa * 100)}${more ? `, ${more}` : ""}\n`,
+    );
   } catch (error) {
     process.stderr.write(`ERROR: ${error.message}\n`);
     results.push({ ...page, error: String(error.message) });
   }
 }
 
-const rows = results.map((r) => {
-  const a = r.a11y === undefined ? "—" : String(Math.round(r.a11y * 100));
-  const p = r.pwa === undefined || r.pwa === null ? "—" : String(Math.round(r.pwa * 100));
-  const ok = r.a11y !== undefined && r.a11y >= MIN_A11Y && (r.pwa === null || r.pwa === 1);
-  return `| ${r.name} | \`${r.path}\` | ${a} | ${p} | ${ok ? "sí" : "NO"} |`;
-});
-console.log("| Pantalla | Ruta | Accesibilidad | PWA | Cumple |\n| --- | --- | --- | --- | --- |");
+/** Una pantalla cumple si cada categoría medida llega a 90 (PWA, a 100). */
+const meets = (r) =>
+  !r.error &&
+  (r.a11y === null || r.a11y === undefined || r.a11y >= MIN_A11Y) &&
+  (r.pwa === null || r.pwa === undefined || r.pwa === 1) &&
+  Object.values(r.extra ?? {}).every((v) => v >= MIN_A11Y);
+const pct = (v) => (v === undefined || v === null ? "—" : String(Math.round(v * 100)));
+const rows = results.map(
+  (r) =>
+    `| ${r.name} | \`${r.path}\` | ${pct(r.a11y)} | ${pct(r.pwa)} | ${pct(r.extra?.performance)} | ${pct(r.extra?.["best-practices"])} | ${meets(r) ? "sí" : "NO"} |`,
+);
+console.log(
+  "| Pantalla | Ruta | Accesibilidad | PWA | Rendimiento | Buenas prácticas | Cumple |\n| --- | --- | --- | --- | --- | --- | --- |",
+);
 console.log(rows.join("\n"));
 for (const r of results.filter((x) => x.failed?.length)) {
   console.log(`\n${r.name} (${r.path}):`);
@@ -162,8 +188,6 @@ if (OUT) {
   mkdirSync(dirname(resolve(root, OUT)), { recursive: true });
   writeFileSync(resolve(root, OUT), JSON.stringify({ date: new Date().toISOString(), results }, null, 2));
 }
-const bad = results.some(
-  (r) => r.error || r.a11y < MIN_A11Y || (r.pwa !== null && r.pwa !== undefined && r.pwa < 1),
-);
+const bad = results.some((r) => !meets(r));
 const errored = results.some((r) => r.error);
 process.exit(errored ? 2 : bad ? 1 : 0);

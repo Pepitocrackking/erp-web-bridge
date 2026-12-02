@@ -1,8 +1,9 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD, Reflector } from "@nestjs/core";
-import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { ThrottlerModule } from "@nestjs/throttler";
 import { AgentModule } from "./agent/agent.module";
 import { AuthModule } from "./auth/auth.module";
+import { ClientIpThrottlerGuard } from "./common/client-ip-throttler.guard";
 import { limitFor } from "./common/rate-limit";
 import { APP_CONFIG, type AppConfig } from "./config";
 import { PostgresThrottlerStorage } from "./common/postgres-throttler.storage";
@@ -54,6 +55,6 @@ import { WhatsAppBotModule } from "./whatsapp-bot/whatsapp-bot.module";
     InternalModule,
   ],
   controllers: [HealthController],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [{ provide: APP_GUARD, useClass: ClientIpThrottlerGuard }],
 })
 export class AppModule {}

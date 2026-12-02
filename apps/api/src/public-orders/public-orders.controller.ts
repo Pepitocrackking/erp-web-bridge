@@ -15,10 +15,14 @@ import {
   publicCatalogSchema,
   publicOrderInputSchema,
   publicOrderResultSchema,
+  publicQuoteInputSchema,
+  publicQuoteSchema,
   type PublicCatalog,
   type PublicCatalogQuery,
   type PublicOrderParsed,
   type PublicOrderResult,
+  type PublicQuote,
+  type PublicQuoteInput,
 } from "@erp-web-bridge/shared-types";
 import { ApiEndpoint } from "../common/openapi";
 import { RateLimit } from "../common/rate-limit";
@@ -65,6 +69,26 @@ export class PublicOrdersController {
     @Query(new ZodValidationPipe(publicCatalogQuerySchema)) query: PublicCatalogQuery,
   ): Promise<PublicCatalog> {
     return this.service.catalog(slugOf(slug), query);
+  }
+
+  @Post("quote")
+  @HttpCode(200)
+  @ApiEndpoint({
+    tag: "public",
+    summary: "Cotizar el carrito sin cuenta",
+    description:
+      "Sin autenticación. Recibe SKU y cantidad y devuelve el precio público vigente de cada línea y el total en USD y " +
+      "Bs; los SKU que ya no existen vienen aparte en `unavailable`. No crea nada.",
+    auth: "none",
+    body: publicQuoteInputSchema,
+    response: { status: 200, description: "Carrito cotizado", schema: publicQuoteSchema },
+    errors: [400, 404, 429],
+  })
+  quote(
+    @Param("slug") slug: string,
+    @Body(new ZodValidationPipe(publicQuoteInputSchema)) body: PublicQuoteInput,
+  ): Promise<PublicQuote> {
+    return this.service.quote(slugOf(slug), body.items);
   }
 
   @Post("orders")

@@ -206,3 +206,20 @@ export const publicOrderResultSchema = z.object({
   duplicate: z.boolean(),
 });
 export type PublicOrderResult = z.infer<typeof publicOrderResultSchema>;
+
+/** Cuerpo de `POST /v1/public/orgs/:slug/quote`: el carrito del navegador (solo SKU y cantidad) para ver precios y total. */
+export const publicQuoteInputSchema = z.strictObject({
+  items: publicOrderInputSchema.shape.items,
+});
+export type PublicQuoteInput = z.infer<typeof publicQuoteInputSchema>;
+
+export const publicQuoteSchema = z.object({
+  /** Líneas disponibles, con el precio público vigente. */
+  items: publicOrderResultSchema.shape.items,
+  /** SKU que ya no existen o están inactivos: la página los quita del carrito. */
+  unavailable: z.array(z.string()),
+  total_usd: z.number(),
+  total_bs: z.number(),
+  rate_bs: z.number(),
+});
+export type PublicQuote = z.infer<typeof publicQuoteSchema>;

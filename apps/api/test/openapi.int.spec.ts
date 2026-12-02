@@ -79,6 +79,7 @@ describe("documentación OpenAPI", () => {
         "GET /health",
         "GET /v1/public/orgs/{slug}/catalog",
         "POST /v1/public/orgs/{slug}/orders",
+        "POST /v1/public/orgs/{slug}/quote",
         "POST /v1/sync/products",
         "POST /v1/sync/customers",
         "POST /v1/agent/heartbeat",

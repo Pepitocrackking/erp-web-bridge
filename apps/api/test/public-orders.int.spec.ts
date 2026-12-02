@@ -272,6 +272,40 @@ describe("pedidos públicos: catálogo y pedido sin cuenta (Postgres real)", () 
     });
   });
 
+  describe("POST quote", () => {
+    const quote = (payload: unknown, slug = s.tenant.slug) =>
+      http()
+        .post(`/v1/public/orgs/${slug}/quote`)
+        .send(payload as object);
+
+    it("cotiza con el precio público, junta SKU repetidos y separa los que ya no existen", async () => {
+      const res = await quote({
+        items: [
+          { sku: "P1", quantity: 2 },
+          { sku: "LIST", quantity: 1 },
+          { sku: "P1", quantity: 1 },
+          { sku: "P3", quantity: 1 }, // inactivo
+          { sku: "NOPE", quantity: 1 },
+        ],
+      });
+      expect(res.status).toBe(200);
+      expect(res.body.items).toEqual([
+        { sku: "P1", name: "Harina de maíz", quantity: 3, unit_price_usd: 10, line_total_usd: 30 },
+        { sku: "LIST", name: "Jabón", quantity: 1, unit_price_usd: 9, line_total_usd: 9 },
+      ]);
+      expect(res.body.unavailable.sort()).toEqual(["NOPE", "P3"]);
+      expect(res.body).toMatchObject({ total_usd: 39, total_bs: 1560, rate_bs: 40 });
+      expect(await dbOrders()).toHaveLength(0);
+    });
+
+    it("404 si la tienda no acepta pedidos públicos y 400 con un cuerpo inválido", async () => {
+      expect((await quote({ items: [{ sku: "P1", quantity: 1 }] }, "no-existe")).status).toBe(404);
+      expect((await quote({ items: [] })).status).toBe(400);
+      expect((await quote({ items: [{ sku: "P1", quantity: 0 }] })).status).toBe(400);
+      expect((await quote({ items: [{ sku: "P1", quantity: 1 }], total: 1 })).status).toBe(400);
+    });
+  });
+
   describe("POST orders", () => {
     it("cédula nueva: queda en el cliente genérico con los datos de quien pidió, sin crédito", async () => {
       const res = await place(body({ document: "V-99.888.777", note: "Retiro a las 4" }));

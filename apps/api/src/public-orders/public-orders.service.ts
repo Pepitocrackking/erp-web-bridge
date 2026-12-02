@@ -8,6 +8,8 @@ import {
   type PublicCatalogQuery,
   type PublicOrderParsed,
   type PublicOrderResult,
+  type PublicQuote,
+  sumUsd,
 } from "@erp-web-bridge/shared-types";
 import { DatabaseService } from "../database/database.module";
 import { OrdersService } from "../orders/orders.service";
@@ -196,6 +198,51 @@ export class PublicOrdersService {
       slug: store.slug,
       rate_bs: store.rateBs,
       help_phone: store.helpPhone,
+    };
+  }
+
+  /** Precios y total del carrito del navegador con la lista pública. No crea nada ni gasta los límites de pedidos. */
+  async quote(slug: string, lines: Array<{ sku: string; quantity: number }>): Promise<PublicQuote> {
+    const store = await this.storeOf(slug);
+    const repeated = new Set<string>();
+    const merged = new Map<string, number>();
+    for (const l of lines) {
+      if (merged.has(l.sku)) repeated.add(l.sku);
+      merged.set(l.sku, (merged.get(l.sku) ?? 0) + l.quantity);
+    }
+    const priced = await this.pricing.priceLines(
+      this.db.pool,
+      store.orgId,
+      store.priceListId,
+      [...merged].map(([sku, quantity]) => ({ sku, quantity })),
+    );
+    const names = await this.db.pool.query<{ erp_sku: string; name: string }>(
+      "SELECT erp_sku, name FROM public.products WHERE org_id = $1 AND erp_sku = ANY($2::text[])",
+      [store.orgId, [...merged.keys()]],
+    );
+    const nameOf = new Map(names.rows.map((r) => [r.erp_sku, r.name]));
+    const items: PublicQuote["items"] = [];
+    const unavailable: string[] = [];
+    for (const l of priced) {
+      if (!l.available || !l.price) {
+        unavailable.push(l.sku);
+        continue;
+      }
+      items.push({
+        sku: l.sku,
+        name: nameOf.get(l.sku) ?? l.sku,
+        quantity: l.quantity,
+        unit_price_usd: l.price.unitPriceUsd,
+        line_total_usd: lineTotalUsd(l.price.unitPriceUsd, l.quantity),
+      });
+    }
+    const total = sumUsd(items.map((i) => i.line_total_usd));
+    return {
+      items,
+      unavailable,
+      total_usd: total,
+      total_bs: usdToBs(total, store.rateBs),
+      rate_bs: store.rateBs,
     };
   }
 

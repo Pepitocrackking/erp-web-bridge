@@ -123,6 +123,12 @@ export interface PublicOrdersConfig {
 }
 
 export interface AppConfig {
+  /**
+   * WEB_FORWARD_SECRET (mínimo 32 caracteres): secreto que comparten la web (servidor de Next) y la API. Con él, la web
+   * puede decir de qué IP viene el visitante de una ruta pública (`x-client-ip`) y el límite por IP cuenta por visitante
+   * y no por el servidor de la web. Sin él (o más corto), la cabecera se ignora.
+   */
+  webForwardSecret: string | null;
   internal: InternalConfig;
   databaseUrl: string;
   database: DatabasePoolConfig;
@@ -241,6 +247,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       sync: positiveInt(env.RATE_LIMIT_SYNC, 60),
       strict: positiveInt(env.RATE_LIMIT_STRICT, 20),
     },
+    webForwardSecret: parseTickSecret(env.WEB_FORWARD_SECRET),
     publicOrders: {
       windowSeconds: positiveInt(env.PUBLIC_ORDER_WINDOW_MINUTES, 60) * 60,
       docLimit: positiveInt(env.PUBLIC_ORDER_DOC_LIMIT, 6),

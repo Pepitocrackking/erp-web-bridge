@@ -11,6 +11,11 @@ export const metadata: Metadata = {
   applicationName: "ERP Web Bridge",
   appleWebApp: { capable: true, title: "ERP Bridge", statusBarStyle: "default" },
   formatDetection: { telephone: false },
+  // Sin esto el navegador pide /favicon.ico y recibe 404 en cada página (cuenta como error de consola).
+  icons: {
+    icon: [{ url: "/pwa-icon/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: "/pwa-icon/icon-192.png",
+  },
 };
 
 export const viewport: Viewport = {
