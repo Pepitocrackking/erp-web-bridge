@@ -12,6 +12,7 @@ import { HealthController } from "./health.controller";
 import { InternalModule } from "./internal/internal.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { OrdersModule } from "./orders/orders.module";
+import { PublicOrdersModule } from "./public-orders/public-orders.module";
 import { SyncModule } from "./sync/sync.module";
 import { WhatsAppBotModule } from "./whatsapp-bot/whatsapp-bot.module";
 
@@ -47,6 +48,7 @@ import { WhatsAppBotModule } from "./whatsapp-bot/whatsapp-bot.module";
     AgentModule,
     ExchangeRateModule,
     OrdersModule,
+    PublicOrdersModule,
     NotificationsModule,
     WhatsAppBotModule,
     InternalModule,

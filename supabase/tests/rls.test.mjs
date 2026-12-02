@@ -2166,3 +2166,87 @@ describe("conversaciones del bot de WhatsApp (Fase 18.3)", () => {
       );
     }));
 });
+
+describe("pedidos públicos: ajustes y canal (Fase 22.1)", () => {
+  const setup = async (c) => {
+    await c.query(
+      `INSERT INTO public.public_order_settings (org_id, enabled, customer_id, help_phone) VALUES ($1, true, $2, '+582869999999'), ($3, false, NULL, NULL)`,
+      [ORG_A, C_A1, ORG_B],
+    );
+  };
+
+  it("anon no lee ni escribe los ajustes", () =>
+    withTenants(async (c) => {
+      await setup(c);
+      await as(c, null);
+      assertDenied(await attempt(c, `SELECT 1 FROM public.public_order_settings`), "leer");
+      assertDenied(await attempt(c, `UPDATE public.public_order_settings SET enabled = false`), "actualizar");
+    }));
+
+  it("el personal ve los ajustes de SU organización y de ninguna otra; el comprador y los ajenos, nada", () =>
+    withTenants(async (c) => {
+      await setup(c);
+      for (const u of [U_OWNER_A, U_ADMIN_A, U_STAFF_A]) {
+        await as(c, u);
+        assert.deepEqual(ids(await attempt(c, `SELECT org_id FROM public.public_order_settings`)), [ORG_A], u);
+      }
+      for (const u of [U_CUST_A1, U_CUST_B, U_NOBODY]) {
+        await as(c, u);
+        assert.equal((await attempt(c, `SELECT 1 FROM public.public_order_settings`)).rowCount, 0, u);
+      }
+    }));
+
+  it("solo el administrador cambia los ajustes, y solo los de su organización", () =>
+    withTenants(async (c) => {
+      await setup(c);
+      await as(c, U_STAFF_A);
+      assertBlocked(
+        await attempt(c, `UPDATE public.public_order_settings SET enabled = false WHERE org_id = $1`, [ORG_A]),
+        "staff cambia los ajustes",
+      );
+      await as(c, U_ADMIN_A);
+      const ok = await attempt(c, `UPDATE public.public_order_settings SET help_phone = '+584121234567' WHERE org_id = $1`, [ORG_A]);
+      assert.equal(ok.rowCount, 1);
+      assertBlocked(
+        await attempt(c, `UPDATE public.public_order_settings SET enabled = true WHERE org_id = $1`, [ORG_B]),
+        "admin A cambia los de B",
+      );
+    }));
+
+  it("no se activa sin cliente genérico, y el cliente debe ser de la misma organización", () =>
+    withTenants(async (c) => {
+      await setup(c);
+      await as(c, U_ADMIN_A);
+      const noCustomer = await attempt(c, `UPDATE public.public_order_settings SET customer_id = NULL WHERE org_id = $1`, [ORG_A]);
+      assert.equal(noCustomer.error?.code, "23514");
+      const foreign = await attempt(c, `UPDATE public.public_order_settings SET customer_id = $1 WHERE org_id = $2`, [C_B1, ORG_A]);
+      assert.equal(foreign.error?.code, "23503");
+    }));
+
+  it("el teléfono de ayuda debe estar en formato internacional", () =>
+    withTenants(async (c) => {
+      await setup(c);
+      await as(c, U_ADMIN_A);
+      for (const bad of ["0412-1234567", "584121234567", "+0412"]) {
+        const r = await attempt(c, `UPDATE public.public_order_settings SET help_phone = $1 WHERE org_id = $2`, [bad, ORG_A]);
+        assert.equal(r.error?.code, "23514", bad);
+      }
+    }));
+
+  it("el canal web_public y la cédula de contacto tienen forma válida; un canal inventado no entra", () =>
+    withTenants(async (c) => {
+      const insert = (channel, doc) =>
+        attempt(
+          c,
+          `INSERT INTO public.web_orders (org_id, customer_id, total_usd, exchange_rate_used, items, channel, contact_document)
+           VALUES ($1, $2, 1, 1, '[{"sku":"A","quantity":1,"unit_price_usd":1}]'::jsonb, $3, $4)`,
+          [ORG_A, C_A1, channel, doc],
+        );
+      assert.equal((await insert("web_public", "V12345678")).rowCount, 1);
+      assert.equal((await insert("web_public", null)).rowCount, 1);
+      assert.equal((await insert("telegram", null)).error?.code, "23514");
+      for (const bad of ["12345678", "V-12345678", "X12345678", "V1234", "v12345678"]) {
+        assert.equal((await insert("web_public", bad)).error?.code, "23514", bad);
+      }
+    }));
+});

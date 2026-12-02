@@ -6,10 +6,10 @@ import { PricingService } from "../../pricing/pricing.service";
 import type { CatalogPort, OrderSummary, PlaceResult, ProductView, Quote, Who } from "./types";
 
 /** Para buscar sin importar tildes ni mayúsculas («maiz» encuentra «Maíz»). */
-const FOLD = `translate(lower(%s), 'áéíóúüñàèìòù', 'aeiouunaeiou')`;
+export const FOLD = `translate(lower(%s), 'áéíóúüñàèìòù', 'aeiouunaeiou')`;
 
 /** Escapa los comodines de LIKE de lo que escribe una persona. */
-function likePattern(word: string): string {
+export function likePattern(word: string): string {
   return `%${word.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 

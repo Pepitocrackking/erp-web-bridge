@@ -28,10 +28,15 @@ export interface PlaceOrderOptions {
   sourceRef?: string;
   /** No valida el crédito: consumidor final, reserva que se paga en la tienda. */
   skipCredit?: boolean;
-  channel?: "web" | "whatsapp";
-  /** Quién lo pidió, cuando el cliente del ERP es genérico. */
-  contact?: { name: string; phone: string };
+  channel?: "web" | "whatsapp" | "web_public";
+  /** Quién lo pidió, cuando el cliente del ERP es genérico (o el pedido es público). `document` va normalizado. */
+  contact?: { name: string; phone: string; document?: string };
   payAtStore?: boolean;
+  /**
+   * Lista de precios con la que se calcula el pedido. Sin esta opción, la del cliente; con ella (aunque sea `null` =
+   * precio base) manda esta: el canal público cobra a todos con la lista pública, sea cual sea el cliente al que se ata.
+   */
+  priceListId?: string | null;
 }
 
 interface PendingRow {
@@ -134,7 +139,7 @@ export class OrdersService {
       const priced = await this.pricing.priceLines(
         client,
         orgId,
-        cust.price_list_id,
+        opts.priceListId !== undefined ? opts.priceListId : cust.price_list_id,
         input.items.map((i) => ({ sku: i.sku, quantity: i.quantity })),
       );
 
@@ -200,8 +205,8 @@ export class OrdersService {
         await client.query<{ id: string; created_at: Date }>(
           `INSERT INTO public.web_orders
              (org_id, customer_id, status, total_usd, exchange_rate_used, items, notes,
-              source_ref, channel, contact_name, contact_phone, pay_at_store)
-           VALUES ($1, $2, 'pending_sync', $3::numeric, $4::numeric, $5::jsonb, $6, $7, $8, $9, $10, $11)
+              source_ref, channel, contact_name, contact_phone, pay_at_store, contact_document)
+           VALUES ($1, $2, 'pending_sync', $3::numeric, $4::numeric, $5::jsonb, $6, $7, $8, $9, $10, $11, $12)
            RETURNING id, created_at`,
           [
             orgId,
@@ -215,6 +220,7 @@ export class OrdersService {
             opts.contact?.name ?? null,
             opts.contact?.phone ?? null,
             opts.payAtStore ?? false,
+            opts.contact?.document ?? null,
           ],
         )
       ).rows[0]!;

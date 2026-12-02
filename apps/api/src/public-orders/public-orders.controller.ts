@@ -1,0 +1,91 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+} from "@nestjs/common";
+import { ApiQuery } from "@nestjs/swagger";
+import {
+  publicCatalogQuerySchema,
+  publicCatalogSchema,
+  publicOrderInputSchema,
+  publicOrderResultSchema,
+  type PublicCatalog,
+  type PublicCatalogQuery,
+  type PublicOrderParsed,
+  type PublicOrderResult,
+} from "@erp-web-bridge/shared-types";
+import { ApiEndpoint } from "../common/openapi";
+import { RateLimit } from "../common/rate-limit";
+import { ZodValidationPipe } from "../common/zod-validation.pipe";
+import { PublicOrdersService } from "./public-orders.service";
+
+/** Un slug válido (minúsculas, números y guiones); cualquier otra cosa es «tienda no encontrada», sin más detalle. */
+function slugOf(raw: string): string {
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(raw)) throw new NotFoundException("Tienda no encontrada");
+  return raw;
+}
+
+/**
+ * Catálogo y pedido sin cuenta (Fase 22). Sin JWT ni clave: lo protegen el apagado por tienda, los límites por IP y un
+ * contrato estricto (solo SKU y cantidad; precio, cliente y estado los fija el servidor).
+ */
+@Controller("v1/public/orgs/:slug")
+export class PublicOrdersController {
+  constructor(private readonly service: PublicOrdersService) {}
+
+  @Get("catalog")
+  @ApiQuery({ name: "q", required: false, schema: { type: "string", maxLength: 80 } })
+  @ApiQuery({ name: "category", required: false, schema: { type: "string" } })
+  @ApiQuery({ name: "in_stock", required: false, schema: { type: "string", enum: ["1", "true"] } })
+  @ApiQuery({ name: "page", required: false, schema: { type: "integer", minimum: 1, default: 1 } })
+  @ApiQuery({
+    name: "limit",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 48, default: 24 },
+  })
+  @ApiEndpoint({
+    tag: "public",
+    summary: "Catálogo público de una tienda",
+    description:
+      "Sin autenticación. Productos activos con el precio PÚBLICO de la tienda (USD y Bs), existencias y " +
+      "categorías, paginado y con búsqueda. 404 si la tienda no existe o no acepta pedidos públicos.",
+    auth: "none",
+    response: { status: 200, description: "Una página del catálogo", schema: publicCatalogSchema },
+    errors: [400, 404, 429],
+  })
+  catalog(
+    @Param("slug") slug: string,
+    @Query(new ZodValidationPipe(publicCatalogQuerySchema)) query: PublicCatalogQuery,
+  ): Promise<PublicCatalog> {
+    return this.service.catalog(slugOf(slug), query);
+  }
+
+  @Post("orders")
+  @HttpCode(201)
+  @RateLimit("strict")
+  @ApiEndpoint({
+    tag: "public",
+    summary: "Crear un pedido sin cuenta",
+    description:
+      "Sin autenticación. La persona se identifica con su cédula o RIF, nombre, apellido y teléfono (siempre los " +
+      "cuatro: así la respuesta no delata si el documento es de un cliente del ERP). Si el documento es de un " +
+      "cliente activo, el pedido queda a su nombre; si no, en el cliente genérico de la tienda. El precio es el " +
+      "público en los dos casos. No valida crédito: se paga en la tienda. Reintentar con la misma " +
+      "`idempotencyKey` devuelve el mismo pedido (`duplicate: true`). Nunca devuelve datos del cliente del ERP.",
+    auth: "none",
+    body: publicOrderInputSchema,
+    response: { status: 201, description: "Pedido recibido", schema: publicOrderResultSchema },
+    errors: [400, 404, 422, 429],
+  })
+  create(
+    @Param("slug") slug: string,
+    @Body(new ZodValidationPipe(publicOrderInputSchema)) body: PublicOrderParsed,
+  ): Promise<PublicOrderResult> {
+    return this.service.placeOrder(slugOf(slug), body);
+  }
+}
