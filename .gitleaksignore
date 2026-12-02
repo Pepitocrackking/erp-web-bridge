@@ -4,3 +4,8 @@
 # borra en cada corrida (no protege nada real). El commit ya está en el historial; el código actual
 # genera la contraseña al azar y no tiene ningún literal.
 5109d12a9a144728f3617fca617b9898fad357d9:apps/web/e2e-deployed/journey.spec.ts:generic-api-key:34
+
+# UUID fijo que `packages/shared-types/src/public-orders.spec.ts` usaba como clave de idempotencia de ejemplo (la regla se
+# dispara por llamarse `KEY`; no es un secreto). El commit ya está en el historial; el código actual lo genera al azar con
+# `randomUUID()` y no tiene ningún literal.
+22362f54325dcd0595e4b8d77fe4cfb2a080082a:packages/shared-types/src/public-orders.spec.ts:generic-api-key:11

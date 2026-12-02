@@ -77,6 +77,12 @@ describe("documentación OpenAPI", () => {
     expect(ops.sort()).toEqual(
       [
         "GET /health",
+        "GET /v1/public/orgs/{slug}/catalog",
+        "POST /v1/public/orgs/{slug}/orders",
+        "POST /v1/public/orgs/{slug}/quote",
+        "GET /v1/orgs/{orgId}/staff-orders/customers",
+        "POST /v1/orgs/{orgId}/staff-orders/quote",
+        "POST /v1/orgs/{orgId}/staff-orders",
         "POST /v1/sync/products",
         "POST /v1/sync/customers",
         "POST /v1/agent/heartbeat",
@@ -137,10 +143,14 @@ describe("documentación OpenAPI", () => {
       "/v1/orgs/{orgId}/whatsapp/conversations/{phone}/messages",
       "/v1/orgs/{orgId}/orders",
       "/v1/orgs/{orgId}/orders/{orderId}/retry",
+      "/v1/orgs/{orgId}/staff-orders/customers",
+      "/v1/orgs/{orgId}/staff-orders/quote",
+      "/v1/orgs/{orgId}/staff-orders",
     ];
     for (const [path, methods] of Object.entries(doc.paths)) {
       for (const op of Object.values(methods)) {
-        if (path === "/health") {
+        if (path === "/health" || path.startsWith("/v1/public/")) {
+          // Sin autenticación: la salud y el catálogo y los pedidos sin cuenta (Fase 22).
           expect(op.security ?? []).toEqual([]);
         } else if (agent.includes(path)) {
           expect(op.security).toEqual([{ "agent-api-key": [] }]);
@@ -158,7 +168,10 @@ describe("documentación OpenAPI", () => {
         const where = `${method.toUpperCase()} ${path}`;
         expect({ where, tags: op.tags?.length }).toEqual({ where, tags: 1 });
         expect({ where, summary: Boolean(op.summary) }).toEqual({ where, summary: true });
-        if (path !== "/health") {
+        if (path.startsWith("/v1/public/")) {
+          // Sin credenciales no hay 401, pero sí límite por IP.
+          expect(Object.keys(op.responses)).toEqual(expect.arrayContaining(["404", "429"]));
+        } else if (path !== "/health") {
           expect(Object.keys(op.responses)).toEqual(expect.arrayContaining(["401", "429"]));
         }
       }

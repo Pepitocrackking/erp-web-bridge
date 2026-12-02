@@ -24,6 +24,7 @@ const MATRIX = {
   "public.notification_templates": ["SELECT"],
   "public.org_members": ["SELECT"],
   "public.price_lists": ["SELECT"],
+  "public.public_order_settings": ["SELECT"],
   "public.product_price_tiers": ["SELECT"],
   "public.product_prices": ["SELECT"],
   "public.whatsapp_numbers": ["SELECT"],

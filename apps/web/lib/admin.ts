@@ -1,4 +1,9 @@
-import { EXCHANGE_RATE_MAX, compareVersions, formatBs } from "@erp-web-bridge/shared-types";
+import {
+  EXCHANGE_RATE_MAX,
+  compareVersions,
+  formatBs,
+  maskDocument,
+} from "@erp-web-bridge/shared-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Un agente que no ha dado señales en este tiempo se considera sin conexión (el latido es cada minuto). */
@@ -371,6 +376,13 @@ export interface OrderRow {
   erpReference: string | null;
   errorDetail: string | null;
   createdAt: string;
+  /** Por dónde entró: web (comprador), whatsapp, web_public (sin cuenta) o staff (lo tomó el vendedor). */
+  channel: string;
+  /** Quién pidió, cuando el cliente del ERP es genérico (pedido público o de WhatsApp). */
+  contactName: string | null;
+  contactPhone: string | null;
+  /** Cédula o RIF ya enmascarada (`V-••••5678`): la lista nunca muestra el documento entero. */
+  contactDocument: string | null;
 }
 
 export interface SyncLogRow {
@@ -516,6 +528,10 @@ interface OrderDbRow {
   erp_order_reference: string | null;
   error_detail: string | null;
   created_at: string;
+  channel?: string | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  contact_document?: string | null;
 }
 export const toOrderRow = (o: OrderDbRow): OrderRow => ({
   id: o.id,
@@ -526,14 +542,32 @@ export const toOrderRow = (o: OrderDbRow): OrderRow => ({
   erpReference: o.erp_order_reference,
   errorDetail: o.error_detail,
   createdAt: o.created_at,
+  channel: o.channel ?? "web",
+  contactName: o.contact_name ?? null,
+  contactPhone: o.contact_phone ?? null,
+  contactDocument: o.contact_document ? maskDocument(o.contact_document) : null,
 });
+
+const CHANNEL_LABELS: Record<string, string> = {
+  web: "Comprador",
+  whatsapp: "WhatsApp",
+  web_public: "Pedido público",
+  staff: "Tomado por el vendedor",
+};
+export const channelLabel = (channel: string) => CHANNEL_LABELS[channel] ?? channel;
+
+/** Quién pidió, en una línea para la lista: nombre, cédula parcial y teléfono (lo que haya). */
+export const contactSummary = (o: OrderRow): string | null => {
+  const parts = [o.contactName, o.contactDocument, o.contactPhone].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : null;
+};
 
 export async function fetchOrders(supabase: SupabaseClient, orgId: string): Promise<OrderRow[]> {
   const rows = must(
     await supabase
       .from("web_orders")
       .select(
-        "id, customer_id, status, total_usd, exchange_rate_used, erp_order_reference, error_detail, created_at",
+        "id, customer_id, status, total_usd, exchange_rate_used, erp_order_reference, error_detail, created_at, channel, contact_name, contact_phone, contact_document",
       )
       .eq("org_id", orgId)
       .order("created_at", { ascending: false })

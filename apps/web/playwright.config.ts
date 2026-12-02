@@ -15,6 +15,8 @@ const WHATSAPP_SIM_PORT = 3997;
 // Se genera al azar en cada corrida (nunca hay un secreto literal en el repositorio); lo usa solo el proceso principal.
 const WHATSAPP_APP_SECRET = process.env.E2E_WHATSAPP_APP_SECRET ?? randomBytes(24).toString("hex");
 const WHATSAPP_VERIFY_TOKEN = randomBytes(12).toString("hex");
+// Pedidos públicos (Fase 22): la web le dice a la API de qué IP viene el visitante; los dos comparten este secreto.
+const WEB_FORWARD_SECRET = process.env.E2E_WEB_FORWARD_SECRET ?? randomBytes(24).toString("hex");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -73,6 +75,7 @@ export default defineConfig({
         WHATSAPP_APP_SECRET,
         WHATSAPP_VERIFY_TOKEN,
         PUBLIC_WEB_URL: `http://localhost:${WEB_PORT}`,
+        WEB_FORWARD_SECRET,
       },
       url: `http://localhost:${API_PORT}/health`,
       reuseExistingServer: true,
@@ -80,7 +83,7 @@ export default defineConfig({
     },
     {
       command: `pnpm build && pnpm exec next start -p ${WEB_PORT}`,
-      env: { API_URL: `http://localhost:${API_PORT}`, DEMO_MODE: "true" },
+      env: { API_URL: `http://localhost:${API_PORT}`, DEMO_MODE: "true", WEB_FORWARD_SECRET },
       url: `http://localhost:${WEB_PORT}/login`,
       reuseExistingServer: true,
       timeout: 240_000,
