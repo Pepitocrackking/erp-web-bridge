@@ -31,6 +31,21 @@ Compilar el `.exe`: `CGO_ENABLED=0 go build -o erp-agent.exe ./cmd/erp-agent`.
 
 Los logs salen por stderr, en JSON por defecto (`log.format: text` para leerlos a ojo). Con `log.file` van además a un archivo que rota por tamaño (`log.max_size_mb`, `log.max_backups`). El heartbeat informa a la API la versión, la profundidad de la cola y el último error.
 
+## Instalación guiada (primer despliegue en un comercio)
+
+```
+erp-agent setup                       # asistente: pregunta lo que falta, comprueba, instala el servicio y espera la conexión
+erp-agent setup -check-only ...       # solo comprueba (API, ERP, login restringido); no escribe nada
+erp-agent setup -uninstall            # quita el servicio y el ejecutable; conserva la configuración y los datos
+```
+
+Lo normal es usar el paquete `.zip` con `install.ps1` (`scripts/build-agent-package.mjs`); la guía para quien instala está en
+[docs/agent-install.md](../../docs/agent-install.md). El asistente comprueba **antes de escribir nada**: que la API acepte la
+clave, que el ERP responda y que el login sea el restringido (con `sa` o con permisos de más se niega). Si algo falla, no instala
+nada; si falla después de instalar, deshace lo que creó y guarda un registro sin secretos. La clave y la contraseña **no tienen
+opción de línea de comandos**: van por `ERP_AGENT_API_KEY` y `ERP_AGENT_DB_PASSWORD` o se piden sin eco. Los pedidos hacia el ERP
+quedan apagados salvo `-orders`.
+
 ## Como servicio de Windows
 
 El mismo `erp-agent.exe` se instala como servicio: arranca con Windows (arranque automático retrasado), se reinicia solo si falla y no necesita una sesión abierta.
