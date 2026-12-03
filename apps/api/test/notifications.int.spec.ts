@@ -138,7 +138,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       const order = await newOrder(12.3);
       const short = order.replace(/-/g, "").slice(0, 8).toUpperCase();
 
-      const r1 = await service.run();
+      const r1 = await service.run({ orgId: t.orgId });
       expect(r1).toMatchObject({ events: 1, queued: 2, sent: 2, failed: 0 });
       expect(summary(await outbox())).toEqual([
         `order_received_customer:${BUYER_PHONE}:sent`,
@@ -156,7 +156,11 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       });
 
       // Otra pasada, y otro servicio a la vez: nada se repite.
-      const again = await Promise.all([service.run(), make().run(), make().run()]);
+      const again = await Promise.all([
+        service.run({ orgId: t.orgId }),
+        make().run({ orgId: t.orgId }),
+        make().run({ orgId: t.orgId }),
+      ]);
       for (const r of again) expect(r).toMatchObject({ events: 0, queued: 0, sent: 0 });
       expect(notifier.sent).toHaveLength(2);
       const ok = await outbox();
@@ -174,7 +178,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       users.push(other.userId);
       await addBuyer("+584140000009", other);
       await newOrder();
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(summary(await outbox())).toEqual([`order_received_staff:${STAFF_PHONE}:sent`]);
       expect(notifier.sent.map((m) => m.to)).toEqual([STAFF_PHONE]);
     });
@@ -182,7 +186,11 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
     it("sin destinatarios no se encola nada, y el evento queda procesado", async () => {
       await enable();
       await newOrder();
-      expect(await service.run()).toMatchObject({ events: 1, queued: 0, sent: 0 });
+      expect(await service.run({ orgId: t.orgId })).toMatchObject({
+        events: 1,
+        queued: 0,
+        sent: 0,
+      });
       expect(await outbox()).toEqual([]);
       const ev = await pool.query(
         `SELECT processed_at FROM public.notification_events WHERE org_id = $1`,
@@ -196,14 +204,14 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       await newOrder(); // sin ajustes
       await enable(t.orgId, false);
       await newOrder();
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(await outbox()).toEqual([]);
       await enable();
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(await outbox()).toEqual([]);
       expect(notifier.sent).toEqual([]);
       await newOrder();
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toHaveLength(1);
     });
 
@@ -212,7 +220,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       await addStaff();
       await newOrder();
       await enable(t.orgId, false);
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(await outbox()).toEqual([]);
     });
 
@@ -224,7 +232,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       await addStaff();
       await addStaff(STAFF_PHONE2, other.orgId);
       await newOrder();
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent.map((m) => m.to)).toEqual([STAFF_PHONE]);
     });
   });
@@ -241,7 +249,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
         [t.orgId],
       );
       await newOrder();
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toHaveLength(1);
       expect(notifier.sent[0]).toMatchObject({
         to: STAFF_PHONE,
@@ -257,13 +265,13 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       await addStaff();
       await addBuyer();
       const order = await newOrder();
-      await service.run();
+      await service.run({ orgId: t.orgId });
       notifier.sent = [];
       await pool.query(
         `UPDATE public.web_orders SET status = 'synced_to_erp', erp_order_reference = 'PW0000007' WHERE id = $1`,
         [order],
       );
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toHaveLength(1);
       expect(notifier.sent[0]).toMatchObject({
         to: BUYER_PHONE,
@@ -277,13 +285,13 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       await addStaff();
       await addBuyer();
       const order = await newOrder();
-      await service.run();
+      await service.run({ orgId: t.orgId });
       notifier.sent = [];
       await pool.query(
         `UPDATE public.web_orders SET status = 'error', error_detail = $2 WHERE id = $1`,
         [order, 'el cliente "J-1"\nno existe en el ERP'],
       );
-      await service.run();
+      await service.run({ orgId: t.orgId });
       const byPhone = new Map(notifier.sent.map((m) => [m.to, m]));
       expect(byPhone.get(STAFF_PHONE)).toMatchObject({
         template: "erp_bridge_pedido_error",
@@ -330,7 +338,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       await asUser(admin, (c) =>
         c.query(`SELECT 1 FROM public.approve_access_request($1, NULL)`, [req.rows[0].id]),
       );
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toHaveLength(1);
       expect(notifier.sent[0]).toMatchObject({
         to: "+584140000044",
@@ -377,7 +385,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       await botHandoff("requested");
 
       expect(await handoffEvents()).toHaveLength(1);
-      const r = await service.run();
+      const r = await service.run({ orgId: t.orgId });
       expect(r).toMatchObject({ events: 1, queued: 1, sent: 1, failed: 0 });
       expect(notifier.sent).toHaveLength(1);
       expect(notifier.sent[0]).toMatchObject({
@@ -387,7 +395,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
         params: ["Bodega Uno", "pidió hablar con una persona"],
       });
       // Otra pasada no repite el aviso.
-      expect(await service.run()).toMatchObject({ events: 0, sent: 0 });
+      expect(await service.run({ orgId: t.orgId })).toMatchObject({ events: 0, sent: 0 });
       expect(notifier.sent).toHaveLength(1);
     });
 
@@ -396,7 +404,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       await addStaff();
       await converse();
       await botHandoff("credit");
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent[0]!.params).toEqual([
         CLIENT_PHONE,
         "su pedido supera el crédito disponible",
@@ -413,7 +421,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
         [t.orgId, CLIENT_PHONE, customer.customerId],
       );
       await botHandoff("misses");
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent[0]!.params).toEqual([
         "María Pérez",
         "el asistente no entendió sus mensajes",
@@ -452,14 +460,14 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       );
       await botHandoff("requested");
       expect(await handoffEvents()).toHaveLength(2);
-      await service.run(); // no dejar eventos pendientes para la prueba siguiente
+      await service.run({ orgId: t.orgId }); // no dejar eventos pendientes para la prueba siguiente
     });
 
     it("con los avisos apagados no se anota nada; sin personal con consentimiento no sale nada", async () => {
       await converse();
       await botHandoff("requested");
       expect(await handoffEvents()).toHaveLength(0);
-      await service.run();
+      await service.run({ orgId: t.orgId });
 
       await enable();
       await pool.query(
@@ -469,7 +477,11 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       );
       await botHandoff("blocked");
       expect(await handoffEvents()).toHaveLength(1);
-      expect(await service.run()).toMatchObject({ events: 1, queued: 0, sent: 0 });
+      expect(await service.run({ orgId: t.orgId })).toMatchObject({
+        events: 1,
+        queued: 0,
+        sent: 0,
+      });
       expect(notifier.sent).toHaveLength(0);
     });
 
@@ -486,7 +498,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       await addStaff();
       await converse();
       await botHandoff("requested");
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toHaveLength(0);
     });
   });
@@ -502,8 +514,8 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       await enable();
       await addStaff();
       await heartbeatAgo(600);
-      await service.run();
-      await service.run();
+      await service.run({ orgId: t.orgId });
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toHaveLength(1);
       expect(notifier.sent[0]).toMatchObject({
         to: STAFF_PHONE,
@@ -512,23 +524,23 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       });
       // Vuelve, y se cae otra vez: segundo aviso.
       await heartbeatAgo(0);
-      await service.run();
+      await service.run({ orgId: t.orgId });
       await heartbeatAgo(900);
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toHaveLength(2);
     });
 
     it("no avisa dentro de la ventana, a una organización sin avisos activos ni a una que nunca se conectó", async () => {
       await addStaff();
       await heartbeatAgo(600);
-      await service.run(); // avisos apagados
+      await service.run({ orgId: t.orgId }); // avisos apagados
       await enable();
       await heartbeatAgo(60); // dentro de la ventana
-      await service.run();
+      await service.run({ orgId: t.orgId });
       await pool.query(`UPDATE public.organizations SET last_heartbeat_at = NULL WHERE id = $1`, [
         t.orgId,
       ]);
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toEqual([]);
     });
 
@@ -536,7 +548,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       await enable();
       await addStaff();
       await heartbeatAgo(600);
-      await service.run();
+      await service.run({ orgId: t.orgId });
       const row = (
         await pool.query(
           `SELECT agent_offline_notified_at AS webhook, agent_offline_wa_notified_at AS wa FROM public.organizations WHERE id = $1`,
@@ -569,7 +581,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
     it("un fallo transitorio se reintenta con espera creciente y al final sale", async () => {
       await setup();
       notifier.script = [fail("WhatsApp respondió 503"), fail("WhatsApp respondió 503")];
-      await service.run();
+      await service.run({ orgId: t.orgId });
       let [row] = await outbox();
       expect(row).toMatchObject({
         status: "pending",
@@ -585,10 +597,10 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       expect(wait1).toBeGreaterThan(20);
       expect(wait1).toBeLessThanOrEqual(30);
       // Todavía no toca: no se reenvía.
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toHaveLength(1);
       await dueNow();
-      await service.run();
+      await service.run({ orgId: t.orgId });
       [row] = await outbox();
       expect(row).toMatchObject({ status: "pending", attempts: 2 });
       const wait2 = (
@@ -599,7 +611,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       ).rows[0].s;
       expect(wait2).toBeGreaterThan(50);
       await dueNow();
-      await service.run();
+      await service.run({ orgId: t.orgId });
       [row] = await outbox();
       expect(row).toMatchObject({ status: "sent", attempts: 3, last_error: null });
       expect(notifier.sent).toHaveLength(3);
@@ -610,7 +622,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       notifier.script = [fail("a"), fail("b"), fail("c"), fail("d")];
       for (let i = 0; i < 4; i++) {
         await dueNow();
-        await service.run();
+        await service.run({ orgId: t.orgId });
       }
       const [row] = await outbox();
       expect(row).toMatchObject({ status: "failed", attempts: 3, last_error: "c" });
@@ -622,11 +634,11 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       notifier.script = [
         fail("WhatsApp respondió 400 (código 132001): plantilla inexistente", true),
       ];
-      await service.run();
+      await service.run({ orgId: t.orgId });
       let [row] = await outbox();
       expect(row).toMatchObject({ status: "failed", attempts: 1 });
       expect(row.last_error).toContain("132001");
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toHaveLength(1);
       const admin = await createStaffUser(pool, t.orgId, "admin");
       users.push(admin);
@@ -634,7 +646,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
         await pool.query(`SELECT id FROM public.notification_outbox WHERE org_id = $1`, [t.orgId])
       ).rows[0].id;
       await db.withUser(admin, (c) => c.query(`SELECT public.retry_notification($1)`, [id]));
-      await service.run();
+      await service.run({ orgId: t.orgId });
       [row] = await outbox();
       expect(row).toMatchObject({ status: "sent", attempts: 1 });
     });
@@ -642,7 +654,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
     it("respeta la espera que pide el proveedor", async () => {
       await setup();
       notifier.script = [fail("límite", false, 600)];
-      await service.run();
+      await service.run({ orgId: t.orgId });
       const wait = (
         await pool.query(
           `SELECT extract(epoch FROM next_attempt_at - now())::int AS s FROM public.notification_outbox WHERE org_id = $1`,
@@ -655,24 +667,24 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
     it("sin credenciales no se reclama nada: los avisos esperan, y caducan si tardan demasiado", async () => {
       await setup();
       notifier.configured = false;
-      expect(await service.run()).toMatchObject({ queued: 1, sent: 0 });
+      expect(await service.run({ orgId: t.orgId })).toMatchObject({ queued: 1, sent: 0 });
       expect(notifier.sent).toEqual([]);
       expect((await outbox())[0]).toMatchObject({ status: "pending", attempts: 0 });
       // Se configura a tiempo: sale.
       notifier.configured = true;
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect((await outbox())[0]!.status).toBe("sent");
 
       // Otro aviso que caduca antes de poder salir.
       await newOrder();
       notifier.configured = false;
-      await service.run();
+      await service.run({ orgId: t.orgId });
       await pool.query(
         `UPDATE public.notification_outbox SET expires_at = now() - interval '1 minute' WHERE org_id = $1 AND status = 'pending'`,
         [t.orgId],
       );
       notifier.configured = true;
-      const r = await service.run();
+      const r = await service.run({ orgId: t.orgId });
       expect(r.expired).toBe(1);
       expect((await outbox()).map((o) => o.status).sort()).toEqual(["expired", "sent"]);
       expect(notifier.sent).toHaveLength(1);
@@ -684,7 +696,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       const buyer = (await addBuyer()).rows[0].id as string;
       await newOrder();
       notifier.configured = false;
-      await service.run(); // queda en la cola
+      await service.run({ orgId: t.orgId }); // queda en la cola
       expect(await outbox()).toHaveLength(2);
       await pool.query(
         `UPDATE public.notification_recipients SET revoked_at = now() WHERE id = $1`,
@@ -692,7 +704,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
       );
       await pool.query(`DELETE FROM public.notification_recipients WHERE id = $1`, [staff]);
       notifier.configured = true;
-      const r = await service.run();
+      const r = await service.run({ orgId: t.orgId });
       expect(r).toMatchObject({ sent: 0, skipped: 2 });
       expect(notifier.sent).toEqual([]);
       const rows = await outbox();
@@ -706,7 +718,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
     it("un envío que quedó «sending» de una API caída vuelve a la cola", async () => {
       await setup();
       notifier.configured = false;
-      await service.run();
+      await service.run({ orgId: t.orgId });
       // El trigger set_updated_at pisaría la fecha: se desactivan los triggers solo para preparar la prueba.
       const c = await pool.connect();
       try {
@@ -721,7 +733,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
         c.release();
       }
       notifier.configured = true;
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toHaveLength(1);
       expect((await outbox())[0]!.status).toBe("sent");
     });
@@ -736,7 +748,7 @@ describe("avisos por WhatsApp (Postgres real, proveedor falso)", () => {
         `INSERT INTO public.notification_events (org_id, type, ref, payload) VALUES ($1, 'order_received', $2, '{}') ON CONFLICT DO NOTHING`,
         [t.orgId, order],
       );
-      await service.run();
+      await service.run({ orgId: t.orgId });
       expect(notifier.sent).toHaveLength(1);
     });
   });

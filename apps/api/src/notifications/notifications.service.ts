@@ -120,11 +120,16 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Una pasada completa: detectar caídas, convertir eventos en mensajes y enviar lo pendiente. */
-  async run(): Promise<TickResult> {
-    const offline = await this.detectOffline();
-    const { events, queued } = await this.expandEvents();
-    const sent = await this.sendDue();
+  /**
+   * Una pasada completa: detectar caídas, convertir eventos en mensajes y enviar lo pendiente. Sin argumentos mira TODAS las
+   * organizaciones (lo que hace el planificador). Con `orgId` solo una: las pruebas de integración corren varios archivos a la
+   * vez sobre la misma base y, sin este filtro, una pasada se llevaría los eventos de la prueba de al lado.
+   */
+  async run(opts: { orgId?: string } = {}): Promise<TickResult> {
+    const orgId = opts.orgId ?? null;
+    const offline = await this.detectOffline(orgId);
+    const { events, queued } = await this.expandEvents(orgId);
+    const sent = await this.sendDue(orgId);
     return { offline, events, queued, ...sent };
   }
 
@@ -134,7 +139,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
    * Anota UN evento por caída (la memoria vive en `organizations.agent_offline_wa_notified_at`, así que un reinicio o
    * varias instancias no la repiten) y la rearma cuando el agente vuelve. Solo organizaciones con los avisos activos.
    */
-  async detectOffline(): Promise<number> {
+  async detectOffline(orgId: string | null = null): Promise<number> {
     const windowSeconds = this.config.whatsapp.offlineAfterSeconds;
     const down = await this.db.pool.query<{
       id: string;
@@ -148,6 +153,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
             AND o.last_heartbeat_at IS NOT NULL
             AND o.last_heartbeat_at < now() - make_interval(secs => $1::int)
             AND o.agent_offline_wa_notified_at IS NULL
+            AND ($2::uuid IS NULL OR o.id = $2::uuid)
             AND EXISTS (SELECT 1 FROM public.notification_settings s WHERE s.org_id = o.id AND s.enabled)
             FOR UPDATE OF o SKIP LOCKED
        )
@@ -157,7 +163,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
         WHERE o.id = due.id
         RETURNING o.id, o.name, extract(epoch FROM now() - o.last_heartbeat_at)::int AS offline_seconds,
                   extract(epoch FROM o.last_heartbeat_at)::bigint::text AS beat`,
-      [windowSeconds],
+      [windowSeconds, orgId],
     );
     for (const o of down.rows) {
       await this.db.pool.query(
@@ -177,15 +183,16 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
           SET agent_offline_wa_notified_at = NULL
         WHERE agent_offline_wa_notified_at IS NOT NULL
           AND last_heartbeat_at > agent_offline_wa_notified_at
-          AND last_heartbeat_at > now() - make_interval(secs => $1::int)`,
-      [windowSeconds],
+          AND last_heartbeat_at > now() - make_interval(secs => $1::int)
+          AND ($2::uuid IS NULL OR id = $2::uuid)`,
+      [windowSeconds, orgId],
     );
     return down.rows.length;
   }
 
   // ---- 2. Eventos → mensajes -----------------------------------------------------------------------------------
 
-  async expandEvents(): Promise<{ events: number; queued: number }> {
+  async expandEvents(orgId: string | null = null): Promise<{ events: number; queued: number }> {
     let events = 0;
     let queued = 0;
     for (;;) {
@@ -194,10 +201,11 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
           `SELECT id::text, org_id, type, ref, payload
              FROM public.notification_events
             WHERE processed_at IS NULL
+              AND ($2::uuid IS NULL OR org_id = $2::uuid)
             ORDER BY id
             LIMIT $1
               FOR UPDATE SKIP LOCKED`,
-          [EVENT_BATCH],
+          [EVENT_BATCH, orgId],
         );
         let q = 0;
         for (const ev of rows) {
@@ -389,19 +397,24 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
 
   // ---- 3. Cola → proveedor -------------------------------------------------------------------------------------
 
-  async sendDue(): Promise<Pick<TickResult, "sent" | "failed" | "skipped" | "expired">> {
+  async sendDue(
+    orgId: string | null = null,
+  ): Promise<Pick<TickResult, "sent" | "failed" | "skipped" | "expired">> {
     const out = { sent: 0, failed: 0, skipped: 0, expired: 0 };
     // Los que ya no valen la pena (caducados) y los que quedaron «sending» de una API que murió.
     const exp = await this.db.pool.query(
       `UPDATE public.notification_outbox
           SET status = 'expired', last_error = coalesce(last_error, 'Caducó sin poder enviarse')
-        WHERE status = 'pending' AND expires_at <= now()`,
+        WHERE status = 'pending' AND expires_at <= now()
+          AND ($1::uuid IS NULL OR org_id = $1::uuid)`,
+      [orgId],
     );
     out.expired = exp.rowCount ?? 0;
     await this.db.pool.query(
       `UPDATE public.notification_outbox SET status = 'pending'
-        WHERE status = 'sending' AND updated_at < now() - make_interval(secs => $1::int)`,
-      [STUCK_SENDING_SECONDS],
+        WHERE status = 'sending' AND updated_at < now() - make_interval(secs => $1::int)
+          AND ($2::uuid IS NULL OR org_id = $2::uuid)`,
+      [STUCK_SENDING_SECONDS, orgId],
     );
     // Sin credenciales no se reclama nada: los avisos esperan (y caducan si tarda demasiado).
     if (!this.notifier.isConfigured()) return out;
@@ -411,6 +424,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
         `WITH due AS (
            SELECT id FROM public.notification_outbox
             WHERE status = 'pending' AND next_attempt_at <= now() AND expires_at > now()
+              AND ($2::uuid IS NULL OR org_id = $2::uuid)
             ORDER BY next_attempt_at
             LIMIT $1
               FOR UPDATE SKIP LOCKED
@@ -422,7 +436,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
           RETURNING ob.id, ob.org_id, ob.phone, ob.template_name, ob.language, ob.params, ob.attempts,
                     (SELECT r.revoked_at IS NULL FROM public.notification_recipients r
                       WHERE r.org_id = ob.org_id AND r.id = ob.recipient_id) AS recipient_active`,
-        [SEND_BATCH],
+        [SEND_BATCH, orgId],
       );
       for (const row of claimed.rows) {
         const r = await this.deliver(row);

@@ -163,6 +163,7 @@ test.describe.serial("Fase 22.5: del pedido público al borrador de Saint", () =
     who: { document: string; first: string; last: string; phone: string },
   ) {
     await page.goto(`/pedir/${SLUG}?q=${encodeURIComponent(product.sku)}`);
+    await page.waitForLoadState("networkidle"); // hidratación terminada antes de escribir la cantidad
     await page.getByLabel(`Cantidad de ${product.name}`).fill("2");
     await page.getByRole("button", { name: `Agregar ${product.name} al pedido` }).click();
     await page.getByTestId("cart-link").click();
