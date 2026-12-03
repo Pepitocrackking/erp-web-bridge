@@ -92,3 +92,10 @@ Necesitas una cuenta de Vercel, un proyecto de Supabase con las migraciones apli
 ## Volver a Docker
 
 Nada del código es exclusivo de Vercel. Para volver a un contenedor: no definas `RATE_LIMIT_STORE` (o déjalo en `memory`) si hay una sola instancia, deja los `*_SCHEDULER` en su valor por defecto (la API vuelve a usar sus temporizadores) y sigue [deploy.md](deploy.md). Si dejas `pg_cron` activo y los temporizadores a la vez no pasa nada malo: cada pasada reclama sus filas de forma atómica, así que no se duplica trabajo ni avisos; para dejar solo uno, `select cron.unschedule('erp-tick-rate')` (y `erp-tick-alerts`, `erp-tick-notifications`).
+
+## Aplicar migraciones a la nube
+
+`node scripts/run-with-secrets.mjs -- node scripts/db-migrate.mjs` lista las migraciones de `supabase/migrations` que aún no están
+en `supabase_migrations.schema_migrations`; con `--apply` las aplica en orden, cada una en su transacción y registrándola. Usa
+`DATABASE_URL` (la cadena de ADMINISTRADOR) y `NODE_EXTRA_CA_CERTS` de `secrets.env`; nunca imprime la conexión. Aplica las
+migraciones **antes** de desplegar el código que las usa.

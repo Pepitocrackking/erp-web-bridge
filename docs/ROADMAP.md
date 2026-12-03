@@ -350,8 +350,16 @@ Depende de terceros: no se puede cerrar sin un comercio piloto y sin la verifica
 - [ ] **19.3** Validar el `ChrystalAdapter` contra un Chrystal real (pasos al final de `docs/chrystal.md`).
 - [ ] **19.4** Supabase de producción: plan Pro (sin pausa), SMTP propio y confirmación de correo, copias de seguridad. (El rol dedicado para la ingesta pasó a la 20.6.)
 - [ ] **19.5** Pendientes de seguridad: pasaron a la Fase 20 (20.3 a 20.5).
+- [ ] **19.6** **Ensayo de instalación con un «comercio» simulado, sin cuenta de Saint** (se hace ANTES de la 19.1; no depende de terceros, solo de un segundo equipo Windows, físico o una máquina virtual). Idea: repetir el despliegue real, con red de verdad de por medio, usando el sandbox de Saint que ya existe (`saint-sql`, SQL Server 2022 en Docker con las tablas `SAPROD`, `SAEXIS`, `SACLIE`, `SAPEDIDO`… y el login restringido `erp_agent`) como si fuera el servidor del comercio.
+  - **Servidor simulado:** el contenedor `saint-sql` en este equipo, con el puerto `14330` accesible por la red local (regla de firewall de Windows solo para la IP del segundo equipo) y el `erp_agent` como único login que se usa.
+  - **Equipo «del comercio»:** el segundo equipo (o la VM) con el `erp-agent.exe` instalado como servicio (`erp-agent service install -encrypt-secrets`), con su DSN apuntando a la IP del servidor simulado, y con salida HTTPS a la API de pruebas de Vercel usando la clave de agente de una organización de pruebas propia. Sin abrir ningún puerto de entrada en el equipo del agente.
+  - **Casos a comprobar con evidencia:** sincronización inicial (311 productos y 48 clientes); corte de internet y apagado brusco del equipo o del servicio y recuperación sin perder datos; reinicio del servidor de base de datos; actualización automática del agente (`docs/agent-update.md`); rotación de la clave del agente (`docs/secrets.md`); un pedido público de `/pedir/<tienda>` que baja como borrador al SQL simulado; y la huella de las tablas fiscales idéntica antes y después (como en la 22.5).
+  - **Resultado:** un informe en `docs/evidence/` con lo que falló al instalar (permisos, firewall, DSN, certificados, rutas) y una guía de instalación corregida en `docs/saint-pilot.md`.
+  - **Qué NO demuestra:** que el esquema real de Saint (nombres de columnas y variantes por versión) sea el que el mapeo supone ni cómo se comporta el Saint de verdad; eso solo lo dice una base real (19.1).
+  - **Cómo cerrar esa brecha sin licencia:** si un comercio presta una copia de seguridad (`.bak`) de su base de Saint, se restaura en este mismo contenedor y se corre `erp-agent validate` contra ella; SQL Server solo necesita los datos, no hace falta tener instalado Saint. Con eso la 19.1 se adelanta casi entera.
 
 ### Gate 19
+- [ ] (19.6, ensayo previo) Un agente instalado como servicio en un segundo equipo sincroniza contra el servidor simulado por la red, sobrevive a un corte, y un pedido público baja como borrador con las tablas fiscales intactas.
 - [ ] Un pedido web real llega a un Saint real como borrador, con las tablas fiscales intactas (conteos antes y después).
 - [ ] Un aviso de WhatsApp real llega a un cliente real con su consentimiento.
 
