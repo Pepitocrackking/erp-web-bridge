@@ -431,11 +431,11 @@ Decisiones (autorización total del 2026-12-03, ya resueltas, no volver a pregun
 - [x] **23.4** **Prueba de punta a punta y documentación.** `scripts/test-agent-installer.ps1` (elevado, como `test-windows-service.ps1`): desde el zip, instala contra la API local y el sandbox de Saint, comprueba servicio, `agent.yaml` cifrado, latido en la API, catálogo sincronizado, un pedido que baja como borrador con las tablas fiscales intactas, y desinstala dejando todo limpio; incluye los casos de fallo (clave mala, ERP caído, login con permisos de más) y que no se queda nada instalado. Documento `docs/agent-install.md` para quien instala (qué necesita, el comando, qué ve, qué hacer si falla, cómo desinstalar), el paso de instalación de `docs/saint-pilot.md` y el README del agente actualizados.
 
 ### Gate 23
-- [ ] Desde el zip y con un solo comando, un equipo limpio queda con el agente como servicio, configuración cifrada, conectado a la API y con el catálogo sincronizado.
-- [ ] Un pedido web baja como borrador al sandbox de Saint con las tablas fiscales intactas (huella antes y después).
-- [ ] Con una clave mala, un ERP caído o un login con permisos de más, el asistente se detiene antes de instalar, explica el motivo y no deja nada instalado.
-- [ ] Ningún secreto aparece en la salida del asistente, en el registro ni en la línea de comandos del servicio.
-- [ ] Desinstalar deja el equipo sin servicio y sin los archivos que creó el asistente (los datos y la configuración solo con la opción explícita).
+- [x] Desde el zip y con un solo comando, un equipo limpio queda con el agente como servicio, configuración cifrada, conectado a la API y con el catálogo sincronizado.
+- [x] Un pedido web baja como borrador al sandbox de Saint con las tablas fiscales intactas (huella antes y después).
+- [x] Con una clave mala, un ERP caído o un login con permisos de más, el asistente se detiene antes de instalar, explica el motivo y no deja nada instalado.
+- [x] Ningún secreto aparece en la salida del asistente, en el registro ni en la línea de comandos del servicio.
+- [x] Desinstalar deja el equipo sin servicio y sin los archivos que creó el asistente (los datos y la configuración solo con la opción explícita).
 
 ## Backlog posterior
 - **«Repetir último pedido» en el bot de WhatsApp** (antes 21.3): botón en el menú que arma el carrito con las líneas del último pedido del cliente (solo SKU y cantidades; precio y crédito los decide la API) y lo lleva al resumen para confirmar. Pruebas del motor, E2E con el simulador y mención en `docs/whatsapp-bot.md`. Hacerla cuando Meta libere la cuenta.
