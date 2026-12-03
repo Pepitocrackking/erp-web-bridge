@@ -58,6 +58,9 @@ opciones:
   -service-name <n>   nombre del servicio (por defecto ErpAgent)
   -wait <duración>    cuánto esperar el primer latido tras arrancar el servicio (por defecto 2m)
   -keep               si algo falla después de instalar, NO deshacer (para investigar)
+  -uninstall          desinstala: detiene y quita el servicio y borra el ejecutable copiado. La configuración y los datos
+                      se CONSERVAN (agent.yaml, la base local y el log) salvo que añadas -remove-data
+  -remove-data        con -uninstall, borra también la carpeta de instalación (solo si contiene un agent.yaml)
   -yes                no preguntar nada: falla si falta algún dato (para instalar desde un script)
   -force              reemplazar un agent.yaml existente (se guarda una copia)
 
@@ -202,6 +205,8 @@ func runSetup(args []string, stdout, stderr io.Writer, env setupEnv) int {
 	fs.BoolVar(&a.Orders, "orders", false, "")
 	checkOnly := fs.Bool("check-only", false, "")
 	noService := fs.Bool("no-service", false, "")
+	uninstall := fs.Bool("uninstall", false, "")
+	removeData := fs.Bool("remove-data", false, "")
 	keep := fs.Bool("keep", false, "")
 	binDir := fs.String("bin-dir", "", "")
 	serviceName := fs.String("service-name", winsvc.DefaultName, "")
@@ -211,6 +216,13 @@ func runSetup(args []string, stdout, stderr io.Writer, env setupEnv) int {
 	fs.Usage = func() { fmt.Fprint(stderr, setupUsage) }
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+
+	if *uninstall {
+		if a.InstallDir == "" {
+			a.InstallDir = setup.DefaultInstallDir()
+		}
+		return uninstallAgent(a.InstallDir, *binDir, *serviceName, *removeData, env, stdout, stderr)
 	}
 
 	// Secretos: solo por entorno (o se piden sin eco).
@@ -306,6 +318,71 @@ func runSetup(args []string, stdout, stderr io.Writer, env setupEnv) int {
 		return 0
 	}
 	return installService(a, *serviceName, *binDir, *wait, *keep, reinstall, env, plan, stdout, stderr, &transcript)
+}
+
+// uninstallAgent quita el servicio y el ejecutable copiado. Los datos y la configuración se conservan salvo removeData, y
+// aun así solo se borra una carpeta que contenga un agent.yaml: así un -dir equivocado no borra una carpeta ajena.
+func uninstallAgent(installDir, binDir, name string, removeData bool, env setupEnv, stdout, stderr io.Writer) int {
+	if env.svc == nil {
+		fmt.Fprintln(stderr, "error: la desinstalación del servicio solo funciona en Windows")
+		return 2
+	}
+	if binDir == "" {
+		binDir = defaultBinDir()
+	}
+	failed := false
+	fmt.Fprintln(stdout, "Desinstalando el agente...")
+	if env.svc.Exists(name) {
+		_ = env.svc.Stop(name)
+		if err := env.svc.Uninstall(name); err != nil {
+			fmt.Fprintf(stderr, "no se pudo quitar el servicio %q: %v\n", name, err)
+			failed = true
+		} else {
+			fmt.Fprintf(stdout, "  servicio %q quitado\n", name)
+		}
+	} else {
+		fmt.Fprintf(stdout, "  el servicio %q no estaba instalado\n", name)
+	}
+
+	if binDir != "" {
+		for _, f := range []string{"erp-agent.exe", "erp-agent.exe.old", "erp-agent.exe.failed", "update"} {
+			p := filepath.Join(binDir, f)
+			if _, err := os.Stat(p); err != nil {
+				continue
+			}
+			if err := removeWithRetry(p); err != nil {
+				fmt.Fprintf(stderr, "  no se pudo borrar %s: %v (si el ejecutable está en uso, ciérralo y bórralo a mano)\n", p, err)
+				failed = true
+			} else {
+				fmt.Fprintf(stdout, "  borrado %s\n", p)
+			}
+		}
+		if err := os.Remove(binDir); err == nil {
+			fmt.Fprintf(stdout, "  carpeta %s borrada\n", binDir)
+		}
+	}
+
+	switch {
+	case !removeData:
+		if _, err := os.Stat(installDir); err == nil {
+			fmt.Fprintf(stdout, "  se CONSERVAN la configuración y los datos en %s (con -remove-data se borran)\n", installDir)
+		}
+	case !exists(filepath.Join(installDir, "agent.yaml")):
+		fmt.Fprintf(stderr, "  no se borró %s: no contiene un agent.yaml, así que no parece una instalación del agente\n", installDir)
+		failed = true
+	default:
+		if err := removeWithRetry(installDir); err != nil {
+			fmt.Fprintf(stderr, "  no se pudo borrar %s: %v\n", installDir, err)
+			failed = true
+		} else {
+			fmt.Fprintf(stdout, "  borrada la carpeta %s (configuración, base local y log)\n", installDir)
+		}
+	}
+	if failed {
+		return 1
+	}
+	fmt.Fprintln(stdout, "Listo: el agente quedó desinstalado.")
+	return 0
 }
 
 // installPlan recuerda lo que el asistente creó, para poder deshacerlo si algo falla después.
@@ -463,6 +540,8 @@ func copyExecutable(src, binDir string, plan *installPlan) (string, error) {
 	plan.files = append(plan.files, dst)
 	return dst, nil
 }
+
+func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 func sameFile(a, b string) bool {
 	sa, err1 := os.Stat(a)

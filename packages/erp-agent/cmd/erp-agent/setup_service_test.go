@@ -354,3 +354,93 @@ func TestSetupNoCopiaElEjecutableSiYaEstaEnLaCarpetaDestino(t *testing.T) {
 		t.Fatal("no debía reescribirse a sí mismo")
 	}
 }
+
+// ---- desinstalar ----
+
+func (f *svcFixture) uninstall(extra ...string) (int, string) {
+	var out, errb bytes.Buffer
+	args := append([]string{"-uninstall", "-dir", f.install, "-bin-dir", f.bin}, extra...)
+	code := runSetup(args, &out, &errb, f.env)
+	return code, out.String() + errb.String()
+}
+
+func TestDesinstalarDespuesDeInstalarConservaLaConfiguracion(t *testing.T) {
+	f := newSvcFixture(t)
+	if code, out := f.run(); code != 0 {
+		t.Fatalf("instalar: %d\n%s", code, out)
+	}
+	f.svc.exists, f.svc.calls = true, nil
+	code, out := f.uninstall()
+	if code != 0 {
+		t.Fatalf("código %d\n%s", code, out)
+	}
+	if got := strings.Join(f.svc.calls, ","); got != "stop,uninstall" {
+		t.Fatalf("llamadas: %s", got)
+	}
+	if exists(f.bin) {
+		t.Fatalf("el ejecutable copiado debía borrarse con su carpeta: %s", f.bin)
+	}
+	if !exists(filepath.Join(f.install, "agent.yaml")) || !exists(filepath.Join(f.install, "data")) {
+		t.Fatalf("la configuración y los datos se conservan:\n%s", out)
+	}
+	if !strings.Contains(out, "se CONSERVAN la configuración y los datos") || !strings.Contains(out, "quedó desinstalado") {
+		t.Fatalf("falta el aviso:\n%s", out)
+	}
+}
+
+func TestDesinstalarConRemoveDataBorraTodo(t *testing.T) {
+	f := newSvcFixture(t)
+	if code, out := f.run(); code != 0 {
+		t.Fatalf("instalar: %d\n%s", code, out)
+	}
+	f.svc.exists = true
+	if code, out := f.uninstall("-remove-data"); code != 0 {
+		t.Fatalf("código %d\n%s", code, out)
+	}
+	f.nothingLeft(t)
+}
+
+func TestDesinstalarNoBorraUnaCarpetaQueNoEsDelAgente(t *testing.T) {
+	f := newSvcFixture(t)
+	foreign := filepath.Join(t.TempDir(), "Documentos")
+	if err := os.MkdirAll(foreign, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(foreign, "importante.txt"), []byte("no me borres"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.install = foreign // un -dir equivocado
+	code, out := f.uninstall("-remove-data")
+	if code != 1 || !strings.Contains(out, "no contiene un agent.yaml") {
+		t.Fatalf("código %d\n%s", code, out)
+	}
+	if !exists(filepath.Join(foreign, "importante.txt")) {
+		t.Fatal("borró una carpeta ajena")
+	}
+}
+
+func TestDesinstalarSinServicioInstaladoNoFalla(t *testing.T) {
+	f := newSvcFixture(t)
+	code, out := f.uninstall()
+	if code != 0 || !strings.Contains(out, "no estaba instalado") || len(f.svc.calls) != 0 {
+		t.Fatalf("código %d, llamadas %v\n%s", code, f.svc.calls, out)
+	}
+}
+
+func TestDesinstalarSiNoPuedeQuitarElServicioFalla(t *testing.T) {
+	f := newSvcFixture(t)
+	f.svc.exists = true
+	f.svc.uninstallErr = errors.New("acceso denegado")
+	code, out := f.uninstall()
+	if code != 1 || !strings.Contains(out, "acceso denegado") || strings.Contains(out, "quedó desinstalado") {
+		t.Fatalf("código %d\n%s", code, out)
+	}
+}
+
+func TestDesinstalarFueraDeWindows(t *testing.T) {
+	f := newSvcFixture(t)
+	f.env.svc = nil
+	if code, out := f.uninstall(); code != 2 || !strings.Contains(out, "solo funciona en Windows") {
+		t.Fatalf("código %d\n%s", code, out)
+	}
+}

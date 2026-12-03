@@ -98,8 +98,6 @@ func secretsEnv() map[string]string {
 	return map[string]string{"ERP_AGENT_API_KEY": testKey, "ERP_AGENT_DB_PASSWORD": testPassword}
 }
 
-func exists(p string) bool { _, err := os.Stat(p); return err == nil }
-
 func TestSetupTodoBienEscribeLaConfiguracion(t *testing.T) {
 	env, mapping := newEnv(t, nil, fakeADP{products: 311, customers: 48}, secretsEnv())
 	install := filepath.Join(t.TempDir(), "ErpAgent")
