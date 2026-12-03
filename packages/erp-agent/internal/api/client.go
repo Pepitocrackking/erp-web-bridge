@@ -225,3 +225,40 @@ func parseRetryAfter(v string) time.Duration {
 	}
 	return 0
 }
+
+// AgentStatus es lo que la nube sabe del agente de la organización de la clave (GET /v1/agent/status).
+type AgentStatus struct {
+	ServerTime      time.Time
+	AgentVersion    string
+	LastHeartbeatAt *time.Time
+	LastSyncAt      *time.Time
+}
+
+// Status pregunta a la API por el último latido y la última sincronización. Una API anterior a esta ruta responde 404: quien
+// llama lo trata como «no se puede confirmar», no como un error de configuración.
+func (c *Client) Status(ctx context.Context) (*AgentStatus, error) {
+	raw, err := c.do(ctx, http.MethodGet, "/v1/agent/status", nil)
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		ServerTime      time.Time  `json:"server_time"`
+		AgentVersion    *string    `json:"agent_version"`
+		LastHeartbeatAt *time.Time `json:"last_heartbeat_at"`
+		LastSyncAt      *time.Time `json:"last_sync_at"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil, &Error{Status: 0, Message: "respuesta de estado ilegible: " + err.Error(), Err: err}
+	}
+	st := &AgentStatus{ServerTime: r.ServerTime, LastHeartbeatAt: r.LastHeartbeatAt, LastSyncAt: r.LastSyncAt}
+	if r.AgentVersion != nil {
+		st.AgentVersion = *r.AgentVersion
+	}
+	return st, nil
+}
+
+// IsNotFound dice si err es un 404 de la API (una API que aún no tiene la ruta).
+func IsNotFound(err error) bool {
+	var ae *Error
+	return errors.As(err, &ae) && ae.Status == http.StatusNotFound
+}

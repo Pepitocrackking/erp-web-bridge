@@ -173,6 +173,19 @@ export const heartbeatResponseSchema = z.strictObject({
 });
 export type HeartbeatResponse = z.infer<typeof heartbeatResponseSchema>;
 
+/**
+ * Respuesta de GET /v1/agent/status: lo que la nube sabe del agente de SU organización. Lo usa el instalador para
+ * confirmar que el servicio quedó conectado (último latido y última sincronización posteriores a su arranque), con la
+ * hora del servidor para no depender del reloj del equipo del comercio.
+ */
+export const agentStatusSchema = z.strictObject({
+  server_time: z.iso.datetime(),
+  agent_version: z.string().nullable(),
+  last_heartbeat_at: z.iso.datetime().nullable(),
+  last_sync_at: z.iso.datetime().nullable(),
+});
+export type AgentStatus = z.infer<typeof agentStatusSchema>;
+
 /** Maximo que cabe en exchange_rates.rate_bs (NUMERIC(12,4)). */
 export const EXCHANGE_RATE_MAX = 99_999_999.9999;
 

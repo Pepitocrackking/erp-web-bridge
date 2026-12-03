@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -10,6 +11,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -17,17 +19,20 @@ import (
 	"golang.org/x/term"
 
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/agent"
+	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/api"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/config"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/erp"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/setup"
 	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/version"
+	"github.com/Pepitocrackking/erp-web-bridge/packages/erp-agent/internal/winsvc"
 )
 
 const setupUsage = `uso: erp-agent setup [opciones]
 
 Asistente de instalación: te pregunta lo que falta, ARMA agent.yaml, COMPRUEBA todo antes de tocar el sistema (la API
-acepta la clave, el ERP responde, el login es el restringido) y solo entonces escribe los archivos. Si algo falla, no
-instala nada y dice qué hacer.
+acepta la clave, el ERP responde, el login es el restringido), escribe los archivos, instala el servicio de Windows con
+los secretos cifrados, lo arranca y espera a que la nube lo vea conectado. Si algo falla, DESHACE lo que creó y dice qué
+hacer. Ejecútalo como administrador.
 
 La clave del agente y la contraseña NO se pasan por la línea de comandos (se verían en la lista de procesos): llegan por
 las variables ERP_AGENT_API_KEY y ERP_AGENT_DB_PASSWORD, o se piden sin mostrarlas. También se admiten ERP_AGENT_SAINT_DSN
@@ -47,6 +52,12 @@ opciones:
   -dir <carpeta>      carpeta de instalación (por defecto C:\ProgramData\ErpAgent)
   -orders             activar los pedidos hacia el ERP como borradores (por defecto, apagado: empieza solo leyendo)
   -check-only         solo comprueba y muestra el informe; no escribe nada
+  -no-service         escribe la configuración pero no instala el servicio de Windows
+  -bin-dir <carpeta>  dónde se copia erp-agent.exe para el servicio (por defecto C:\Program Files\ErpAgent: solo los
+                      administradores pueden escribir ahí, así nadie reemplaza el binario que corre como servicio)
+  -service-name <n>   nombre del servicio (por defecto ErpAgent)
+  -wait <duración>    cuánto esperar el primer latido tras arrancar el servicio (por defecto 2m)
+  -keep               si algo falla después de instalar, NO deshacer (para investigar)
   -yes                no preguntar nada: falla si falta algún dato (para instalar desde un script)
   -force              reemplazar un agent.yaml existente (se guarda una copia)
 
@@ -68,6 +79,57 @@ type setupEnv struct {
 	getenv      func(string) string
 	now         func() time.Time
 	exeDir      string
+
+	// El servicio y la consulta de estado. Con svc == nil el asistente solo deja la configuración lista.
+	svc       serviceOps
+	status    func(baseURL, apiKey string) statusSource
+	logDir    string        // dónde se guarda el registro si algo falla
+	pollEvery time.Duration // cada cuánto se consulta el estado mientras se espera el latido
+	exePath   string        // ejecutable que se copia a -bin-dir
+}
+
+// serviceOps es lo que el asistente hace con el servicio de Windows (falsificable en las pruebas).
+type serviceOps interface {
+	Exists(name string) bool
+	Install(cfgPath, exePath, name string, out io.Writer) error
+	Start(name string) error
+	Stop(name string) error
+	Uninstall(name string) error
+}
+
+// statusSource es lo que el asistente le pregunta a la nube para confirmar que el servicio quedó conectado.
+type statusSource interface {
+	Status(ctx context.Context) (*api.AgentStatus, error)
+}
+
+type winService struct{}
+
+func (winService) Exists(name string) bool { _, err := winsvc.Status(name); return err == nil }
+func (winService) Install(cfgPath, exePath, name string, out io.Writer) error {
+	opts, err := installOptions(name, cfgPath, "LocalService", "")
+	if err != nil {
+		return err
+	}
+	opts.ExePath = exePath
+	if err := encryptBeforeInstall(opts.ConfigPath, out); err != nil {
+		return err
+	}
+	return winsvc.Install(opts)
+}
+func (winService) Start(name string) error     { return winsvc.Start(name) }
+func (winService) Stop(name string) error      { return winsvc.Stop(name) }
+func (winService) Uninstall(name string) error { return winsvc.Uninstall(name) }
+
+// defaultBinDir es C:\Program Files\ErpAgent: solo los administradores escriben ahí.
+func defaultBinDir() string {
+	if runtime.GOOS == "windows" {
+		pf := os.Getenv("ProgramFiles")
+		if pf == "" {
+			pf = `C:\Program Files`
+		}
+		return filepath.Join(pf, "ErpAgent")
+	}
+	return ""
 }
 
 type safeWriter struct {
@@ -86,7 +148,7 @@ func (s safeWriter) Write(p []byte) (int, error) {
 
 func realSetupEnv() setupEnv {
 	exe, _ := os.Executable()
-	return setupEnv{
+	e := setupEnv{
 		deps: setup.Deps{
 			NewAPI: setup.DefaultAPI,
 			NewERP: func(cfg *config.Config) (erp.Adapter, func() error, error) {
@@ -98,7 +160,17 @@ func realSetupEnv() setupEnv {
 		getenv:      os.Getenv,
 		now:         time.Now,
 		exeDir:      filepath.Dir(exe),
+		status: func(baseURL, apiKey string) statusSource {
+			return api.New(baseURL, apiKey, version.Version)
+		},
+		logDir:    os.TempDir(),
+		pollEvery: 3 * time.Second,
+		exePath:   exe,
 	}
+	if runtime.GOOS == "windows" {
+		e.svc = winService{}
+	}
+	return e
 }
 
 // setupCmd atiende "erp-agent setup". Devuelve el código de salida.
@@ -108,7 +180,10 @@ func setupCmd(args []string, stdout, stderr io.Writer) int {
 
 func runSetup(args []string, stdout, stderr io.Writer, env setupEnv) int {
 	var red *setup.Redactor
-	stdout, stderr = safeWriter{stdout, &red}, safeWriter{stderr, &red}
+	// Todo lo que se muestra pasa por el redactor y, además, queda en un registro por si hay que guardarlo.
+	var transcript bytes.Buffer
+	stdout = io.MultiWriter(safeWriter{stdout, &red}, &transcript)
+	stderr = io.MultiWriter(safeWriter{stderr, &red}, &transcript)
 
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -126,6 +201,11 @@ func runSetup(args []string, stdout, stderr io.Writer, env setupEnv) int {
 	fs.StringVar(&a.InstallDir, "dir", "", "")
 	fs.BoolVar(&a.Orders, "orders", false, "")
 	checkOnly := fs.Bool("check-only", false, "")
+	noService := fs.Bool("no-service", false, "")
+	keep := fs.Bool("keep", false, "")
+	binDir := fs.String("bin-dir", "", "")
+	serviceName := fs.String("service-name", winsvc.DefaultName, "")
+	wait := fs.Duration("wait", 2*time.Minute, "")
 	yes := fs.Bool("yes", false, "")
 	force := fs.Bool("force", false, "")
 	fs.Usage = func() { fmt.Fprint(stderr, setupUsage) }
@@ -210,7 +290,9 @@ func runSetup(args []string, stdout, stderr io.Writer, env setupEnv) int {
 		return 0
 	}
 
-	written, err := writeInstall(a, data, mapping, *force, *yes, env)
+	reinstall := *yes || !ask
+	plan := &installPlan{}
+	written, err := writeInstall(a, data, mapping, *force, reinstall, env, plan)
 	if err != nil {
 		fmt.Fprintln(stderr, "error:", err)
 		return 2
@@ -218,8 +300,230 @@ func runSetup(args []string, stdout, stderr io.Writer, env setupEnv) int {
 	for _, f := range written {
 		fmt.Fprintf(stdout, "escrito: %s\n", f)
 	}
-	fmt.Fprintf(stdout, "\nConfiguración lista en %s.\nSiguiente paso: erp-agent service install -config %q -encrypt-secrets\n", a.InstallDir, a.ConfigPath())
+
+	if env.svc == nil || *noService {
+		fmt.Fprintf(stdout, "\nConfiguración lista en %s.\nSiguiente paso: erp-agent service install -config %q -encrypt-secrets\n", a.InstallDir, a.ConfigPath())
+		return 0
+	}
+	return installService(a, *serviceName, *binDir, *wait, *keep, reinstall, env, plan, stdout, stderr, &transcript)
+}
+
+// installPlan recuerda lo que el asistente creó, para poder deshacerlo si algo falla después.
+type installPlan struct {
+	files            []string // archivos que escribió o copió
+	createdDirs      []string // carpetas que NO existían (se borran enteras al deshacer)
+	backup, original string   // copia de un agent.yaml anterior y su ruta, para restaurarlo
+	serviceInstalled bool
+}
+
+func (p *installPlan) newDir(path string) error {
+	if _, err := os.Stat(path); err == nil {
+		return nil
+	}
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		return err
+	}
+	p.createdDirs = append(p.createdDirs, path)
+	return nil
+}
+
+// installService copia el ejecutable, instala el servicio con los secretos cifrados, lo arranca y espera a que la nube
+// lo vea conectado. Si algo falla, deshace lo creado (salvo con -keep) y guarda el registro.
+func installService(a setup.Answers, name, binDir string, wait time.Duration, keep, reinstall bool, env setupEnv,
+	plan *installPlan, stdout, stderr io.Writer, transcript *bytes.Buffer) int {
+
+	fail := func(format string, args ...any) int {
+		fmt.Fprintf(stderr, "\nerror: "+format+"\n", args...)
+		if keep {
+			fmt.Fprintln(stderr, "Con -keep no se deshizo nada: revisa el servicio y los archivos antes de repetir.")
+		} else {
+			undo(plan, name, env, stdout)
+		}
+		if path := saveTranscript(env, transcript); path != "" {
+			fmt.Fprintf(stdout, "El registro de lo ocurrido quedó en %s\n", path)
+		}
+		return 1
+	}
+
+	if env.svc.Exists(name) {
+		if !reinstall {
+			ok, _ := env.prompt.confirm(fmt.Sprintf("Ya hay un servicio %q instalado. ¿Reinstalarlo con esta configuración?", name), false)
+			if !ok {
+				// Nada instalado ni cambiado en el sistema: se retira solo lo que el asistente acaba de escribir.
+				undo(plan, name, env, stdout)
+				fmt.Fprintln(stderr, "No se reinstaló el servicio existente. No se cambió nada.")
+				return 2
+			}
+		}
+		fmt.Fprintf(stdout, "reinstalando el servicio %q (se detiene y se vuelve a crear; la base local y los datos se conservan)\n", name)
+		_ = env.svc.Stop(name)
+		if err := env.svc.Uninstall(name); err != nil {
+			return fail("no se pudo retirar el servicio anterior: %v", err)
+		}
+	}
+
+	// Línea base de la nube ANTES de arrancar: el latido de esta instalación debe ser posterior.
+	var since time.Time
+	statusOK := true
+	if st, err := env.status(a.APIURL, a.APIKey).Status(context.Background()); err == nil {
+		since = st.ServerTime
+	} else {
+		statusOK = false
+		since = env.now()
+	}
+
+	exe, err := copyExecutable(env.exePath, binDir, plan)
+	if err != nil {
+		return fail("no se pudo copiar el ejecutable a %s: %v", binDir, err)
+	}
+	if err := env.svc.Install(a.ConfigPath(), exe, name, stdout); err != nil {
+		return fail("no se pudo instalar el servicio: %v", err)
+	}
+	plan.serviceInstalled = true
+	fmt.Fprintf(stdout, "servicio %q instalado (cuenta LocalService, arranque automático, secretos cifrados)\n", name)
+	if err := env.svc.Start(name); err != nil {
+		return fail("el servicio no arrancó: %v", err)
+	}
+	fmt.Fprintf(stdout, "servicio %q en marcha. Esperando a que la nube lo vea conectado (hasta %s)...\n", name, wait)
+
+	if !statusOK {
+		fmt.Fprintln(stdout, "AVISO: esta API no tiene /v1/agent/status, así que no se puede confirmar el latido desde aquí. El servicio arrancó bien; mira el panel de la tienda.")
+		return 0
+	}
+	hb, sync, version := waitConnected(env, a, since, wait)
+	switch {
+	case !hb:
+		return fail("el servicio arrancó pero la nube no recibió su latido en %s. Revisa el registro del agente (%s) y la conexión a internet", wait,
+			filepath.Join(a.InstallDir, "data", "erp-agent.log"))
+	case !sync:
+		fmt.Fprintf(stdout, "\nConectado (versión %s). AVISO: la primera sincronización del catálogo sigue en curso; en un catálogo grande puede tardar unos minutos.\n", version)
+	default:
+		fmt.Fprintf(stdout, "\nConectado, versión %s: el agente ya envía el catálogo a la nube.\n", version)
+	}
+	if !a.Orders {
+		fmt.Fprintln(stdout, "Los pedidos hacia el ERP están APAGADOS (el agente solo lee). Para activarlos, pon orders.enabled: true en agent.yaml cuando el comercio lo apruebe.")
+	}
 	return 0
+}
+
+// waitConnected consulta la nube hasta ver un latido (y una sincronización) posteriores a `since`.
+func waitConnected(env setupEnv, a setup.Answers, since time.Time, wait time.Duration) (heartbeat, synced bool, agentVersion string) {
+	deadline := time.Now().Add(wait)
+	src := env.status(a.APIURL, a.APIKey)
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		st, err := src.Status(ctx)
+		cancel()
+		if err == nil {
+			heartbeat = st.LastHeartbeatAt != nil && st.LastHeartbeatAt.After(since)
+			synced = st.LastSyncAt != nil && st.LastSyncAt.After(since)
+			agentVersion = st.AgentVersion
+			if heartbeat && synced {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			return
+		}
+		time.Sleep(env.pollEvery)
+	}
+}
+
+// copyExecutable copia el ejecutable en binDir (si hace falta) y devuelve su ruta final.
+func copyExecutable(src, binDir string, plan *installPlan) (string, error) {
+	if binDir == "" {
+		binDir = defaultBinDir()
+	}
+	if binDir == "" || src == "" {
+		return src, nil // sin carpeta de destino (no es Windows): se usa el ejecutable donde está
+	}
+	dst := filepath.Join(binDir, filepath.Base(src))
+	if sameFile(src, dst) {
+		return dst, nil
+	}
+	if err := plan.newDir(binDir); err != nil {
+		return "", err
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return "", err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	if err != nil {
+		return "", err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return "", err
+	}
+	if err := out.Close(); err != nil {
+		return "", err
+	}
+	plan.files = append(plan.files, dst)
+	return dst, nil
+}
+
+func sameFile(a, b string) bool {
+	sa, err1 := os.Stat(a)
+	sb, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(sa, sb)
+}
+
+// undo deshace lo que el asistente creó, en orden inverso, y dice qué hizo. Es tolerante: sigue aunque una parte falle.
+func undo(plan *installPlan, name string, env setupEnv, out io.Writer) {
+	fmt.Fprintln(out, "\nDeshaciendo lo que el asistente creó...")
+	if plan.serviceInstalled && env.svc != nil {
+		_ = env.svc.Stop(name)
+		if err := env.svc.Uninstall(name); err != nil {
+			fmt.Fprintf(out, "  no se pudo quitar el servicio %q: %v (quítalo con: erp-agent service uninstall)\n", name, err)
+		} else {
+			fmt.Fprintf(out, "  servicio %q quitado\n", name)
+		}
+	}
+	for _, f := range plan.files {
+		if err := removeWithRetry(f); err != nil {
+			fmt.Fprintf(out, "  no se pudo borrar %s: %v\n", f, err)
+		} else {
+			fmt.Fprintf(out, "  borrado %s\n", f)
+		}
+	}
+	for i := len(plan.createdDirs) - 1; i >= 0; i-- {
+		if err := removeWithRetry(plan.createdDirs[i]); err != nil {
+			fmt.Fprintf(out, "  no se pudo borrar la carpeta %s: %v\n", plan.createdDirs[i], err)
+		} else {
+			fmt.Fprintf(out, "  carpeta %s borrada\n", plan.createdDirs[i])
+		}
+	}
+	if plan.backup != "" {
+		if err := os.Rename(plan.backup, plan.original); err == nil {
+			fmt.Fprintf(out, "  restaurado %s\n", plan.original)
+		}
+	}
+}
+
+// removeWithRetry borra un archivo o carpeta; en Windows un archivo recién liberado por el servicio puede tardar un momento.
+func removeWithRetry(path string) error {
+	var err error
+	for i := 0; i < 5; i++ {
+		if err = os.RemoveAll(path); err == nil {
+			return nil
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+	return err
+}
+
+// saveTranscript guarda lo que el asistente mostró (ya sin secretos) en un archivo y devuelve su ruta.
+func saveTranscript(env setupEnv, t *bytes.Buffer) string {
+	if env.logDir == "" {
+		return ""
+	}
+	path := filepath.Join(env.logDir, "erp-agent-setup-"+env.now().Format("20060102-150405")+".log")
+	if err := os.WriteFile(path, t.Bytes(), 0o600); err != nil {
+		return ""
+	}
+	return path
 }
 
 func printChecks(w io.Writer, checks []setup.Check) {
@@ -256,8 +560,8 @@ func resolveMapping(a setup.Answers, exeDir string) (string, error) {
 }
 
 // writeInstall escribe el mapeo y agent.yaml en la carpeta de instalación y devuelve lo escrito. Solo se llama cuando
-// todas las comprobaciones pasaron.
-func writeInstall(a setup.Answers, yamlData []byte, mappingSrc string, force, yes bool, env setupEnv) ([]string, error) {
+// todas las comprobaciones pasaron. Anota en plan lo que creó para poder deshacerlo.
+func writeInstall(a setup.Answers, yamlData []byte, mappingSrc string, force, yes bool, env setupEnv, plan *installPlan) ([]string, error) {
 	cfgPath := a.ConfigPath()
 	if _, err := os.Stat(cfgPath); err == nil {
 		if !force {
@@ -273,9 +577,13 @@ func writeInstall(a setup.Answers, yamlData []byte, mappingSrc string, force, ye
 		if err := os.Rename(cfgPath, backup); err != nil {
 			return nil, fmt.Errorf("no se pudo guardar la copia de %s: %w", cfgPath, err)
 		}
+		plan.backup, plan.original = backup, cfgPath
 	}
-	if err := os.MkdirAll(filepath.Join(a.InstallDir, "data"), 0o755); err != nil {
+	if err := plan.newDir(a.InstallDir); err != nil {
 		return nil, fmt.Errorf("no se pudo crear %s: %w", a.InstallDir, err)
+	}
+	if err := plan.newDir(filepath.Join(a.InstallDir, "data")); err != nil {
+		return nil, fmt.Errorf("no se pudo crear %s: %w", filepath.Join(a.InstallDir, "data"), err)
 	}
 	mapData, err := os.ReadFile(mappingSrc)
 	if err != nil {
@@ -285,10 +593,12 @@ func writeInstall(a setup.Answers, yamlData []byte, mappingSrc string, force, ye
 	if err := os.WriteFile(mapDst, mapData, 0o644); err != nil {
 		return nil, fmt.Errorf("no se pudo escribir %s: %w", mapDst, err)
 	}
+	plan.files = append(plan.files, mapDst)
 	// 0600: lleva la clave y la cadena de conexión hasta que el servicio la cifra y restringe su ACL.
 	if err := os.WriteFile(cfgPath, yamlData, 0o600); err != nil {
 		return nil, fmt.Errorf("no se pudo escribir %s: %w", cfgPath, err)
 	}
+	plan.files = append(plan.files, cfgPath)
 	return []string{mapDst, cfgPath}, nil
 }
 
