@@ -5,8 +5,10 @@ import {
   compareVersions,
   type AgentManifestQuery,
   type AgentManifestResponse,
+  agentStatusSchema,
   heartbeatResponseSchema,
   heartbeatSchema,
+  type AgentStatus,
   type Heartbeat,
   type HeartbeatResponse,
 } from "@erp-web-bridge/shared-types";
@@ -67,6 +69,41 @@ export class AgentController {
       client.release();
     }
     return { ok: true, server_time: new Date().toISOString() };
+  }
+
+  /**
+   * Lo que la nube sabe del agente de SU organización (la de la x-api-key): versión, último latido y última
+   * sincronización, con la hora del servidor. Solo lectura; lo usa el instalador para confirmar que el servicio quedó
+   * conectado.
+   */
+  @Get("status")
+  @ApiEndpoint({
+    tag: "agent",
+    summary: "Estado del agente según la nube",
+    description:
+      "Devuelve la versión, la hora del último latido y de la última sincronización de la organización de la clave, " +
+      "más la hora del servidor (para comparar sin depender del reloj del equipo).",
+    auth: "agent",
+    response: { status: 200, description: "Estado del agente", schema: agentStatusSchema },
+  })
+  async status(@Agent() agent: AgentContext): Promise<AgentStatus> {
+    const { rows } = await this.db.pool.query<{
+      agent_version: string | null;
+      last_heartbeat_at: Date | null;
+      last_sync_at: Date | null;
+      now: Date;
+    }>(
+      `SELECT agent_version, last_heartbeat_at, last_sync_at, now() AS now
+         FROM public.organizations WHERE id = $1`,
+      [agent.orgId],
+    );
+    const row = rows[0]!;
+    return {
+      server_time: row.now.toISOString(),
+      agent_version: row.agent_version,
+      last_heartbeat_at: row.last_heartbeat_at?.toISOString() ?? null,
+      last_sync_at: row.last_sync_at?.toISOString() ?? null,
+    };
   }
 
   /**

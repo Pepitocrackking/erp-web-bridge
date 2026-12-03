@@ -26,6 +26,7 @@ const orders = () =>
 /** Un navegador nuevo trae el carrito vacío: agrega productos desde el catálogo y abre «Mi pedido». */
 async function openOrderWith(page: Page, lines: Array<[name: string, quantity: number]>) {
   await page.goto(`/pedir/${SLUG}`);
+  await page.waitForLoadState("networkidle"); // hidratación terminada antes de escribir cantidades
   for (const [name, quantity] of lines) {
     await page.getByLabel(`Cantidad de ${name}`).fill(String(quantity));
     await page.getByRole("button", { name: `Agregar ${name} al pedido` }).click();
@@ -94,6 +95,7 @@ test.describe.serial("Fase 22.3: pedir sin cuenta en /pedir/<slug>", () => {
 
   test("agrega productos, ve el total y el carrito se conserva al recargar", async ({ page }) => {
     await page.goto(`/pedir/${SLUG}`);
+    await page.waitForLoadState("networkidle"); // hidratación terminada antes de escribir la cantidad
     await expect(page.getByTestId("cart-count")).toHaveText("(0)");
     await page.getByLabel("Cantidad de Harina de maíz").fill("3");
     await page.getByRole("button", { name: "Agregar Harina de maíz al pedido" }).click();

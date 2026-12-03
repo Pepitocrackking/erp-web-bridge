@@ -28,6 +28,10 @@ async function search(page: Page, sku: string) {
 }
 
 async function addToCart(page: Page, quantity: number) {
+  // Esperar a que la página hidrate: `catalog-live` pasa a «live» desde un efecto del cliente. Si se escribe la cantidad antes,
+  // React, al hidratar, devuelve el campo controlado a «1» entre el `fill` y el clic y se agrega 1 en vez de la cantidad pedida
+  // (misma intermitencia que se corrigió en cart.spec.ts en la Fase 21).
+  await expect(page.getByTestId("catalog-live")).toHaveAttribute("data-state", "live");
   const input = page.getByLabel(`Cantidad de ${NAME}`);
   await expect(async () => {
     await input.fill(String(quantity));
