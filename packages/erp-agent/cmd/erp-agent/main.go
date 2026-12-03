@@ -46,6 +46,8 @@ func run() int {
 			return dryRunCmd(os.Args[2:], os.Stdout, os.Stderr)
 		case "config":
 			return configCmd(os.Args[2:], os.Stdout, os.Stderr)
+		case "setup":
+			return setupCmd(os.Args[2:], os.Stdout, os.Stderr)
 		}
 	}
 
