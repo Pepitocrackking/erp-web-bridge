@@ -63,6 +63,7 @@ test.describe("Fase 17 en la nube (teléfono)", () => {
     await page.getByRole("button", { name: `Agregar ${name} al carrito` }).click();
     await expect(page.getByText(`Agregado al carrito: 2 × ${name}`).first()).toBeVisible();
 
+    await page.getByRole("button", { name: "Mi cuenta" }).click();
     await page.getByRole("link", { name: "Mis pedidos" }).click();
     await expect(page).toHaveURL(/\/pedidos$/);
     await expect(page.getByRole("heading", { name: "Mis pedidos" })).toBeVisible();
