@@ -120,6 +120,24 @@ await step("Web: /catalogo y /admin sin sesión redirigen a /login", async () =>
   }
 });
 
+await step("Web: la portada «/» responde sin sesión y ofrece «Iniciar sesión»", async () => {
+  const r = await http(`${WEB}/`);
+  expect(r.status === 200, `respondió ${r.status}`);
+  expect(r.text.includes("Iniciar sesión"), "no ofrece «Iniciar sesión»");
+});
+await step("API: /v1/public/stores lista las tiendas sin credenciales y solo con slug, name y product_count", async () => {
+  const r = await http(`${API}/v1/public/stores`);
+  expect(r.status === 200, `respondió ${r.status}`);
+  const stores = r.json?.stores;
+  expect(Array.isArray(stores), "no devolvió `stores`");
+  for (const store of stores) {
+    expect(
+      Object.keys(store).sort().join(",") === "name,product_count,slug",
+      `una tienda trae campos de más: ${Object.keys(store).join(",")}`,
+    );
+  }
+});
+
 // 2. Sin sesión ------------------------------------------------------------------------------------------------
 await step("Sin sesión: la API da 401 y la clave de agente falsa también", async () => {
   const org = "00000000-0000-4000-8000-000000000000";

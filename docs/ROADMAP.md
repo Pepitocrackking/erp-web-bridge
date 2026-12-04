@@ -468,15 +468,15 @@ Decisiones (autorización total del 2026-12-04, ya resueltas, no volver a pregun
 - [x] **25.1** **API.** `GET /v1/public/stores`: tiendas activas con pedidos públicos habilitados y cliente genérico activo, con `product_count` (productos activos), orden por nombre, tope razonable (100). Esquema en `shared-types`, límite por IP, documentado en OpenAPI. Pruebas de integración (solo salen las habilitadas, no sale nada sensible, orden, tienda apagada o inactiva no aparece).
 - [x] **25.2** **Portada.** `/` con cabecera (marca y «Iniciar sesión»), banner verde, tarjetas de tienda con movimiento, buscador en vivo, estado vacío y pie. Pruebas unitarias.
 - [x] **25.3** **«Iniciar sesión» en la tienda pública** y el estado con sesión (Mi catálogo / Panel) en la portada. Pruebas.
-- [ ] **25.4** **Pruebas y evidencia.** E2E (portada lista las tiendas, clic lleva a la tienda, sin login para el cliente natural, «Iniciar sesión» lleva al login, tienda apagada no aparece, teclado, 360 px), Lighthouse y capturas en `docs/evidence/phase-25/`. API y web desplegadas en la nube de pruebas.
+- [x] **25.4** **Pruebas y evidencia.** E2E (portada lista las tiendas, clic lleva a la tienda, sin login para el cliente natural, «Iniciar sesión» lleva al login, tienda apagada no aparece, teclado, 360 px), Lighthouse y capturas en `docs/evidence/phase-25/`. API y web desplegadas en la nube de pruebas.
 
 ### Gate 25
-- [ ] `/` muestra las tiendas con pedidos públicos activos y solo esas; un clic lleva a `/pedir/<slug>` sin pedir cuenta.
-- [ ] «Iniciar sesión» está arriba a la derecha en la portada y en `/pedir/<slug>` y lleva al login; con sesión muestra «Mi catálogo».
-- [ ] Las tarjetas se mueven al pasar el ratón y respetan «reducir movimiento».
-- [ ] `GET /v1/public/stores` no filtra nada fuera de `slug`, `name` y `product_count`, y está limitado por IP.
-- [ ] Sin desbordes a 360 px; Lighthouse accesibilidad ≥ 90 y PWA 100 en `/`; sin errores de consola ni CSP.
-- [ ] Suites completas en verde y el CI del PR.
+- [x] `/` muestra las tiendas con pedidos públicos activos y solo esas; un clic lleva a `/pedir/<slug>` sin pedir cuenta.
+- [x] «Iniciar sesión» está arriba a la derecha en la portada y en `/pedir/<slug>` y lleva al login; con sesión muestra «Mi catálogo».
+- [x] Las tarjetas se mueven al pasar el ratón y respetan «reducir movimiento».
+- [x] `GET /v1/public/stores` no filtra nada fuera de `slug`, `name` y `product_count`, y está limitado por IP.
+- [x] Sin desbordes a 360 px; Lighthouse accesibilidad ≥ 90 y PWA 100 en `/`; sin errores de consola ni CSP.
+- [x] Suites completas en verde y el CI del PR.
 
 ## Backlog posterior
 - **Rendimiento de `/pedir/<tienda>` tras el rediseño** (hallazgo de la Fase 24, ver `docs/evidence/phase-24.md`): bajó de 90–95 a ~66–80 en Lighthouse por la hidratación de más componentes de cliente (cabecera y selector de cantidad de cada tarjeta). Hidratar bajo demanda o aligerar; recuperar ≥ 90.

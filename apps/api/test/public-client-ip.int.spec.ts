@@ -63,6 +63,12 @@ describe("límite por IP con la IP del visitante reenviada por la web", () => {
       await app.close();
     });
 
+    it("la lista de tiendas de la portada también tiene su cupo por visitante", async () => {
+      const web = (ip: string) => ({ "x-web-secret": SECRET, "x-client-ip": ip });
+      expect(await allowed(app, "/v1/public/stores", web("203.0.113.50"))).toBe(3);
+      expect(await allowed(app, "/v1/public/stores", web("203.0.113.51"))).toBe(3);
+    });
+
     it("cada visitante tiene su propio cupo en las rutas públicas", async () => {
       const web = (ip: string) => ({ "x-web-secret": SECRET, "x-client-ip": ip });
       expect(await allowed(app, PUBLIC, web("203.0.113.10"))).toBe(3);

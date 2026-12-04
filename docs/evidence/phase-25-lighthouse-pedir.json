@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-04T20:18:45.518Z",
+  "results": [
+    {
+      "path": "/pedir/demo",
+      "user": null,
+      "name": "/pedir/demo",
+      "finalUrl": "http://localhost:3100/pedir/demo",
+      "a11y": 1,
+      "pwa": null,
+      "extra": {
+        "best-practices": 1
+      },
+      "failed": []
+    }
+  ]
+}
