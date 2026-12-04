@@ -22,7 +22,11 @@ export default async function Home() {
   const stores = await fetchPublicStores();
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div
+      className="relative min-h-screen overflow-hidden bg-canvas"
+      style={{ backgroundImage: PAGE_BACKGROUND, backgroundSize: PAGE_BACKGROUND_SIZE }}
+    >
+      <Bubbles />
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-(--shadow-header) backdrop-blur supports-[backdrop-filter]:bg-white/85">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2 sm:px-8">
           <Link href="/" className="flex min-w-0 items-center gap-2 text-brand-900">
@@ -63,7 +67,7 @@ export default async function Home() {
 
       <section
         aria-label="Bienvenida"
-        className="relative overflow-hidden bg-gradient-to-br from-brand-900 via-brand-800 to-teal-700 text-white"
+        className="relative z-10 overflow-hidden bg-gradient-to-br from-brand-900 via-brand-800 to-teal-700 text-white"
       >
         <span
           aria-hidden="true"
@@ -90,7 +94,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <main className="mx-auto max-w-6xl px-3 py-8 sm:px-8">
+      <main className="relative z-10 mx-auto max-w-6xl px-3 py-8 sm:px-8">
         <section aria-labelledby="tiendas-titulo" className="flex flex-col gap-5">
           <h2 id="tiendas-titulo" className="text-2xl font-bold">
             Tiendas
@@ -113,35 +117,49 @@ export default async function Home() {
             <StoreDirectory stores={stores} />
           )}
         </section>
-
-        {!user && (
-          <section
-            aria-labelledby="mayoristas-titulo"
-            className="mt-12 flex flex-col gap-4 rounded-2xl bg-gradient-to-br from-brand-50 to-white p-6 ring-1 ring-brand-100 sm:flex-row sm:items-center"
-          >
-            <div className="min-w-0 flex-1">
-              <h2 id="mayoristas-titulo" className="text-xl font-bold text-brand-900">
-                ¿Eres cliente mayorista?
-              </h2>
-              <p className="mt-1 text-ink-muted">
-                Inicia sesión para ver tus precios, tu crédito y el historial de tus pedidos.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <ButtonLink href="/login" icon={<LoginIcon className="size-4" />}>
-                Iniciar sesión
-              </ButtonLink>
-              <ButtonLink href="/registro" variant="secondary">
-                Crear cuenta
-              </ButtonLink>
-            </div>
-          </section>
-        )}
       </main>
 
-      <footer className="mx-auto max-w-6xl px-3 pb-10 text-sm text-ink-muted sm:px-8">
+      <footer className="relative z-10 mx-auto max-w-6xl px-3 pb-10 text-sm text-ink-muted sm:px-8">
         Catálogo en dólares y bolívares, siempre a la tasa del día.
       </footer>
+    </div>
+  );
+}
+
+/**
+ * Fondo de la página, pintado UNA vez con el propio fondo del contenedor (sin capas extra): puntos finos y dos manchas verdes
+ * muy suaves. Es solo adorno y de contraste bajo, para no cansar la vista ni quitar lectura.
+ */
+const PAGE_BACKGROUND = [
+  "radial-gradient(circle, rgb(5 150 105 / 0.12) 1.5px, transparent 1.6px)",
+  "radial-gradient(ellipse 38% 24% at 4% 62%, rgb(167 243 208 / 0.55), transparent)",
+  "radial-gradient(ellipse 40% 26% at 98% 48%, rgb(153 246 228 / 0.5), transparent)",
+].join(", ");
+const PAGE_BACKGROUND_SIZE = "26px 26px, 100% 100%, 100% 100%";
+
+/**
+ * Pelotitas verdes que suben y bajan despacio sobre el fondo. Son pocas y pequeñas (capas baratas), sin texto, ocultas a
+ * los lectores de pantalla y sin eventos; empiezan a moverse unos segundos después de cargar para no competir con la
+ * hidratación, y con «reducir movimiento» se quedan quietas.
+ */
+function Bubbles() {
+  const bubbles = [
+    "top-[24rem] left-[6%] size-6",
+    "top-[28rem] right-[8%] size-10",
+    "top-[36rem] left-[14%] size-12",
+    "top-[40rem] right-[18%] size-5",
+    "top-[46rem] left-[48%] size-8",
+    "top-[22rem] right-[34%] size-4",
+  ];
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
+      {bubbles.map((cls, i) => (
+        <span
+          key={cls}
+          style={{ animationDelay: `${4 + i * 0.9}s`, animationDuration: `${7 + (i % 3)}s` }}
+          className={`store-float absolute rounded-full bg-gradient-to-br from-brand-100 to-teal-100 ring-1 ring-brand-600/15 ${cls}`}
+        />
+      ))}
     </div>
   );
 }

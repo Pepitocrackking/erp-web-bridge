@@ -470,6 +470,8 @@ Decisiones (autorización total del 2026-12-04, ya resueltas, no volver a pregun
 - [x] **25.3** **«Iniciar sesión» en la tienda pública** y el estado con sesión (Mi catálogo / Panel) en la portada. Pruebas.
 - [x] **25.4** **Pruebas y evidencia.** E2E (portada lista las tiendas, clic lleva a la tienda, sin login para el cliente natural, «Iniciar sesión» lleva al login, tienda apagada no aparece, teclado, 360 px), Lighthouse y capturas en `docs/evidence/phase-25/`. API y web desplegadas en la nube de pruebas.
 
+- [x] **25.5** **Ajustes tras la revisión** (2026-12-04): trazos de las tarjetas visibles sin el ratón; se quita el bloque «¿Eres cliente mayorista?» de la portada (queda «Iniciar sesión» arriba y «Crear cuenta» dentro del login); fondo con puntos, manchas y pelotitas suaves y baratas de pintar.
+
 ### Gate 25
 - [x] `/` muestra las tiendas con pedidos públicos activos y solo esas; un clic lleva a `/pedir/<slug>` sin pedir cuenta.
 - [x] «Iniciar sesión» está arriba a la derecha en la portada y en `/pedir/<slug>` y lleva al login; con sesión muestra «Mi catálogo».

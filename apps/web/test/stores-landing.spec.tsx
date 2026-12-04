@@ -62,14 +62,26 @@ describe("StoreCard", () => {
     expect(link).toHaveTextContent("Hacer un pedido");
   });
 
+  it("los trazos verdes se ven siempre: la franja, el borde y el círculo de la flecha no dependen del ratón", () => {
+    render(<StoreCard slug="a" name="A" productCount={1} />);
+    const accent = screen.getByTestId("store-card-accent");
+    expect(accent.className).toContain("h-1.5");
+    expect(accent.className).not.toContain("scale-x-0");
+    expect(accent.className).toContain("bg-gradient-to-r");
+    expect(screen.getByTestId("store-card").className).toContain("ring-brand-600/30");
+    expect(screen.getByTestId("store-card-arrow").className).toContain("bg-brand-50");
+  });
+
   it("se mueve al pasar el ratón (elevación, franja, icono y flecha) y lo apaga con «reducir movimiento»", () => {
     render(<StoreCard slug="a" name="A" productCount={1} />);
     const link = screen.getByTestId("store-card");
     expect(link.className).toContain("hover:-translate-y-1.5");
     expect(link.className).toContain("motion-reduce:hover:translate-y-0");
-    expect(link.innerHTML).toContain("group-hover:scale-x-100");
+    expect(link.className).toContain("hover:ring-brand-600");
+    expect(link.innerHTML).toContain("group-hover:h-2");
     expect(link.innerHTML).toContain("group-hover:scale-110");
     expect(link.innerHTML).toContain("group-hover:translate-x-1.5");
+    expect(link.innerHTML).toContain("group-hover:bg-brand-700");
   });
 
   it("el icono es decorativo: no se lee la inicial suelta", () => {

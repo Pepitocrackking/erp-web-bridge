@@ -40,11 +40,21 @@ describe("Home (portada con las tiendas)", () => {
     );
   });
 
-  it("sin sesión ofrece «Iniciar sesión» (login) y «Crear cuenta» para el mayorista", async () => {
+  it("sin sesión hay un solo «Iniciar sesión» (arriba) y ya no el bloque de mayoristas de abajo", async () => {
     await renderHome();
-    expect(screen.getByTestId("home-login")).toHaveAttribute("href", "/login");
-    expect(screen.queryByTestId("home-account")).toBeNull();
-    expect(screen.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/registro");
+    const logins = screen.getAllByRole("link", { name: "Iniciar sesión" });
+    expect(logins).toHaveLength(1);
+    expect(logins[0]).toHaveAttribute("href", "/login");
+    expect(logins[0]).toHaveAttribute("data-testid", "home-login");
+    expect(screen.queryByText("¿Eres cliente mayorista?")).toBeNull();
+    // Crear cuenta vive dentro del login, no aquí.
+    expect(screen.queryByRole("link", { name: "Crear cuenta" })).toBeNull();
+  });
+
+  it("el fondo decorativo no es contenido: va oculto a los lectores de pantalla", async () => {
+    await renderHome();
+    const decor = document.querySelectorAll('[aria-hidden="true"].store-float');
+    expect(decor.length).toBeGreaterThan(0);
   });
 
   it("con sesión ofrece «Mi catálogo» y ya no «Iniciar sesión»", async () => {
