@@ -1,6 +1,11 @@
 import { isIP } from "node:net";
 import { headers } from "next/headers";
-import { publicCatalogSchema, type PublicCatalog } from "@erp-web-bridge/shared-types";
+import {
+  publicCatalogSchema,
+  publicStoreListSchema,
+  type PublicCatalog,
+  type PublicStoreListItem,
+} from "@erp-web-bridge/shared-types";
 import { apiUrl } from "./api-url";
 import { catalogQuery, PUBLIC_PAGE_SIZE, type PublicParams } from "./public-order";
 
@@ -29,4 +34,18 @@ export async function fetchPublicCatalog(
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Catálogo público: ${response.status}`);
   return publicCatalogSchema.parse(await response.json());
+}
+
+/** Tiendas con pedidos sin cuenta para la portada; `null` si la API no respondió (la portada lo dice, sin romperse). */
+export async function fetchPublicStores(): Promise<PublicStoreListItem[] | null> {
+  try {
+    const response = await fetch(`${apiUrl()}/v1/public/stores`, {
+      cache: "no-store",
+      headers: await forwardHeaders(),
+    });
+    if (!response.ok) return null;
+    return publicStoreListSchema.parse(await response.json()).stores;
+  } catch {
+    return null;
+  }
 }

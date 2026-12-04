@@ -12,3 +12,6 @@ export { ProductImage } from "./product-image";
 export { QuantityStepper } from "./quantity-stepper";
 export { StockBadge } from "./stock-badge";
 export { AuthShell } from "./auth-shell";
+export { StoreCard } from "./store-card";
+export { StoreDirectory } from "./store-directory";
+export { LoginLink } from "./login-link";

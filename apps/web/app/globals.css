@@ -91,3 +91,30 @@ input.store-search::-webkit-search-cancel-button {
   appearance: none;
   display: none;
 }
+
+/* Portada de tiendas (app/page.tsx): círculos que flotan despacio en el banner y tarjetas que aparecen en cascada. */
+@keyframes store-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0);
+  }
+}
+@keyframes store-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.store-float {
+  animation: store-float 7s ease-in-out infinite;
+}
+.store-rise {
+  animation: store-rise 480ms ease-out both;
+}

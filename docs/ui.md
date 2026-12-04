@@ -82,6 +82,19 @@ mis pedidos, entrar y crear cuenta) comparten estas piezas:
 | `AccountMenu` | Menú de la cuenta (esquina superior derecha): enlaces, cambiar de empresa y «Salir» |
 | `FilterChip`, `EmptyState`, `Pagination`, `ProductImage`, `StockBadge`, `QuantityStepper`, `AuthShell` | Etiqueta de filtro activo, estado sin resultados, páginas, imagen con respaldo, existencias, cantidad con − y +, marco de entrar y crear cuenta |
 
+**Portada de tiendas (`/`, Fase 25).** La página de entrada de la plataforma lista las tiendas que aceptan pedidos sin
+cuenta (`GET /v1/public/stores`: solo `slug`, `name` y `product_count`). El cliente natural elige una y pide sin ver el
+login; el mayorista tiene «Iniciar sesión» arriba a la derecha (y «Mi catálogo» si ya entró).
+
+| Pieza | Qué es |
+| --- | --- |
+| `StoreCard` | Tarjeta de una tienda, toda ella un enlace a `/pedir/<slug>`. Al pasar el ratón o enfocarla: sube, una franja verde recorre el borde, el icono crece y gira y la flecha se adelanta. Con «reducir movimiento» no se desplaza (Tailwind 4 mueve con la propiedad `translate`, no con `transform`) |
+| `StoreDirectory` | La lista; con 7 tiendas o más trae un buscador que filtra mientras se escribe (sin tildes ni mayúsculas) |
+| `LoginLink` | «Iniciar sesión» de la esquina superior derecha de la tienda pública; en teléfono, solo el icono con su nombre accesible |
+
+El icono de cada tienda es su inicial sobre un degradado verde que sale del `slug` (`lib/store-theme.ts`): no hay logos en la
+base. La tienda pública lleva «← Todas las tiendas» para volver a la portada.
+
 `app/buyer-header.tsx` arma la cabecera de la persona con sesión (carrito solo para compradores, enlaces según su rol).
 
 - **Un componente no cruza de servidor a cliente.** Las páginas son de servidor: a un componente de cliente solo se le
