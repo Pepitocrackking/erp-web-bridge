@@ -448,17 +448,18 @@ Decisiones (autorización total del 2026-12-04, ya resueltas, no volver a pregun
 - [x] **24.2** **Cabecera de tienda compartida.** `components/store/`: `StoreHeader` fija, `CategoryDrawer` (hamburguesa + panel lateral con `<dialog>` modal: foco atrapado, Esc, cierra al elegir), `LiveSearch` (búsqueda mientras se escribe con espera, conserva categoría y filtros, vuelve a la página 1, botón de lupa y de limpiar, enfoque estable), `CartButton` (icono de color, contador, sin la palabra) y `AccountMenu`. Pruebas unitarias de cada uno.
 - [x] **24.3** **Catálogo del comprador y tienda pública.** Las dos usan la cabecera nueva; tarjetas de producto rediseñadas (imagen o marcador, categoría, nombre, precio en USD y Bs con jerarquía, existencias, agregar); chip del filtro activo con «quitar», contador de resultados, estado vacío con salida, paginación clara y esqueleto de carga. Responsive de 360 px a escritorio.
 - [x] **24.4** **Pantallas vecinas.** Carrito, pedido (tienda pública), mis pedidos, entrar, registro, acceso y avisos con el mismo encabezado y estilo; el carrito de la cabecera sin texto en todas.
-- [ ] **24.5** **Pruebas y evidencia.** E2E actualizados a los nuevos controles y nuevos (buscar sin Enter, hamburguesa con categorías, carrito sin texto con contador, teclado y móvil), Lighthouse (accesibilidad ≥ 90, PWA 100) y capturas de antes/después en `docs/evidence/phase-24/`. Web desplegada en la nube de pruebas.
+- [x] **24.5** **Pruebas y evidencia.** E2E actualizados a los nuevos controles y nuevos (buscar sin Enter, hamburguesa con categorías, carrito sin texto con contador, teclado y móvil), Lighthouse (accesibilidad ≥ 90, PWA 100) y capturas de antes/después en `docs/evidence/phase-24/`. Web desplegada en la nube de pruebas.
 
 ### Gate 24
-- [ ] En `/catalogo` y `/pedir/<tienda>` las categorías solo aparecen dentro de la hamburguesa (esquina superior izquierda) y el panel se opera con teclado (abrir, Tab atrapado, Esc cierra, el foco vuelve a la hamburguesa).
-- [ ] Escribir en el buscador filtra los productos sin pulsar Enter ni un botón; borrar el texto devuelve el catálogo completo; la categoría elegida se conserva.
-- [ ] El carrito es un icono de color con el número de productos y sin la palabra «Carrito» a la vista; su nombre accesible sigue diciendo «Carrito».
-- [ ] Sin desbordes horizontales a 360 px y cabecera usable en teléfono, tableta y escritorio.
-- [ ] Lighthouse: accesibilidad ≥ 90 y PWA 100 en las pantallas rediseñadas; sin errores de consola ni de CSP.
-- [ ] Suites completas en verde (web unitarias y E2E, API, scripts, RLS) y el CI del PR.
+- [x] En `/catalogo` y `/pedir/<tienda>` las categorías solo aparecen dentro de la hamburguesa (esquina superior izquierda) y el panel se opera con teclado (abrir, Tab atrapado, Esc cierra, el foco vuelve a la hamburguesa).
+- [x] Escribir en el buscador filtra los productos sin pulsar Enter ni un botón; borrar el texto devuelve el catálogo completo; la categoría elegida se conserva.
+- [x] El carrito es un icono de color con el número de productos y sin la palabra «Carrito» a la vista; su nombre accesible sigue diciendo «Carrito».
+- [x] Sin desbordes horizontales a 360 px y cabecera usable en teléfono, tableta y escritorio.
+- [x] Lighthouse: accesibilidad ≥ 90 y PWA 100 en las pantallas rediseñadas; sin errores de consola ni de CSP.
+- [x] Suites completas en verde (web unitarias y E2E, API, scripts, RLS) y el CI del PR.
 
 ## Backlog posterior
+- **Rendimiento de `/pedir/<tienda>` tras el rediseño** (hallazgo de la Fase 24, ver `docs/evidence/phase-24.md`): bajó de 90–95 a ~66–80 en Lighthouse por la hidratación de más componentes de cliente (cabecera y selector de cantidad de cada tarjeta). Hidratar bajo demanda o aligerar; recuperar ≥ 90.
 - **«Repetir último pedido» en el bot de WhatsApp** (antes 21.3): botón en el menú que arma el carrito con las líneas del último pedido del cliente (solo SKU y cantidades; precio y crédito los decide la API) y lo lleva al resumen para confirmar. Pruebas del motor, E2E con el simulador y mención en `docs/whatsapp-bot.md`. Hacerla cuando Meta libere la cuenta.
 - Varias claves públicas del agente a la vez; instalador del agente para el primer despliegue; confirmar la actualización del agente por sincronización completada.
 - Sincronizar precios por lista desde el agente; multicompañía en Odoo.

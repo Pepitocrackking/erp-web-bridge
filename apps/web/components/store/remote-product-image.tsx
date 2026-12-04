@@ -13,6 +13,10 @@ export function RemoteProductImage({ src, name }: { src: string; name: string })
         src={src}
         alt={name}
         loading="lazy"
+        // Si falló antes de hidratar, onError ya pasó: se comprueba al montar.
+        ref={(img) => {
+          if (img?.complete && img.naturalWidth === 0) setFailed(true);
+        }}
         onError={() => setFailed(true)}
         className="h-full w-full object-cover"
       />

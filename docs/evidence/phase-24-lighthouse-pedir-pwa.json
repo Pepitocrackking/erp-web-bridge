@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-04T18:11:44.550Z",
+  "results": [
+    {
+      "path": "/pedir/demo",
+      "user": null,
+      "name": "/pedir/demo",
+      "finalUrl": "http://localhost:3100/pedir/demo",
+      "a11y": 1,
+      "pwa": 1,
+      "extra": {},
+      "failed": []
+    }
+  ]
+}
