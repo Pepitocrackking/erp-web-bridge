@@ -115,7 +115,7 @@ export function PublicCheckout({
     return (
       <section
         aria-labelledby="placed-title"
-        className="rounded-lg border border-emerald-400 bg-emerald-50 p-6"
+        className="rounded-2xl border border-emerald-400 bg-emerald-50 p-6"
         data-testid="placed"
       >
         <h1 id="placed-title" className="text-2xl font-bold text-emerald-900">
@@ -155,7 +155,7 @@ export function PublicCheckout({
     return (
       <div>
         <h1 className="mb-4 text-2xl font-bold">Mi pedido</h1>
-        <p className="rounded border border-dashed border-slate-400 p-8 text-center text-slate-800">
+        <p className="rounded-2xl border border-dashed border-slate-400 bg-white p-8 text-center text-slate-800">
           Tu pedido está vacío.{" "}
           <Link href={`/pedir/${slug}`} className="underline">
             Ver los productos
@@ -220,7 +220,7 @@ export function PublicCheckout({
           aria-describedby={
             [opts.hint && `h-${name}`, error && `e-${name}`].filter(Boolean).join(" ") || undefined
           }
-          className="rounded border border-slate-500 px-3 py-2 text-base"
+          className="rounded-lg border border-slate-500 bg-white px-3 py-2 text-base"
         />
         {opts.hint && (
           <p id={`h-${name}`} className="text-xs text-slate-700">
@@ -293,7 +293,10 @@ export function PublicCheckout({
       {!quote && !loadError && <p className="text-slate-700">Calculando precios…</p>}
 
       {quote && (
-        <section aria-label="Total" className="rounded-lg border border-slate-300 p-4">
+        <section
+          aria-label="Total"
+          className="rounded-2xl bg-white p-5 shadow-(--shadow-card) ring-1 ring-slate-200"
+        >
           <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1">
             <dt className="font-semibold">Total del pedido</dt>
             <dd className="text-right text-lg font-semibold" data-testid="total-usd">
@@ -346,7 +349,7 @@ export function PublicCheckout({
             onChange={(e) => set("note")(e.target.value)}
             maxLength={300}
             rows={2}
-            className="rounded border border-slate-500 px-3 py-2 text-base"
+            className="rounded-lg border border-slate-500 bg-white px-3 py-2 text-base"
           />
           {fieldErrors.note && (
             <p role="alert" className="text-sm text-danger-800">

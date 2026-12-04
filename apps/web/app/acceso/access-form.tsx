@@ -7,7 +7,7 @@ import type { FormState } from "../../lib/form-state";
 import { requestAccess } from "./actions";
 
 const initial: FormState<AccessFields> = { error: null };
-const INPUT = "rounded border border-slate-300 px-3 py-2 text-base font-normal";
+const INPUT = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-normal";
 
 export function AccessForm({ empresa }: { empresa: string }) {
   const [state, action, pending] = useActionState(requestAccess, initial);

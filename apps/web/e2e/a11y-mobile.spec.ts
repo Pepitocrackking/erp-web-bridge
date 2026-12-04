@@ -43,6 +43,7 @@ test.describe("teclado", () => {
     await qty.focus();
     await page.keyboard.press("Control+A");
     await page.keyboard.type("3");
+    await page.keyboard.press("Tab"); // «Más unidades»
     await page.keyboard.press("Tab");
     await expect(
       page.getByRole("button", { name: "Agregar Producto demo 1 al carrito" }),
@@ -94,15 +95,16 @@ test.describe("pantalla de teléfono (360 px)", () => {
   }) => {
     await login(page, USERS.customer);
     await expect(page).toHaveURL(/\/catalogo$/);
-    await expect(page.getByRole("button", { name: "Salir" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Mi cuenta" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Categorías" })).toBeInViewport();
     await noHorizontalScroll(page);
     await page.goto("/carrito");
     await expect(page.getByRole("heading", { name: "Tu carrito" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Salir" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Mi cuenta" })).toBeInViewport();
     await noHorizontalScroll(page);
     await page.goto("/pedidos");
     await expect(page.getByRole("heading", { name: "Mis pedidos" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Salir" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Mi cuenta" })).toBeInViewport();
     await noHorizontalScroll(page);
   });
 
@@ -131,7 +133,7 @@ test.describe("pantalla de teléfono (360 px)", () => {
     page,
   }) => {
     await loginAndOpenCatalog(page, USERS.customer);
-    for (const name of ["Buscar", "Salir"]) {
+    for (const name of ["Buscar", "Mi cuenta", "Categorías"]) {
       const box = await page.getByRole("button", { name, exact: true }).first().boundingBox();
       expect(box, name).not.toBeNull();
       expect(box!.height, `${name} mide ${box!.height}px`).toBeGreaterThanOrEqual(28);

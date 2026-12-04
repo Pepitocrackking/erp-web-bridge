@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { ANON_KEY, API_URL, PASSWORD, SUPABASE_URL, login, psql } from "./helpers";
+import { ANON_KEY, API_URL, PASSWORD, SUPABASE_URL, login, psql, openAccountMenu } from "./helpers";
 
 /**
  * Gate 14, de punta a punta contra el SIMULADOR de la Cloud API de WhatsApp (scripts/whatsapp-sim.mjs, puerto 3997;
@@ -197,6 +197,7 @@ test.describe.serial("Gate 14: avisos por WhatsApp (simulador)", () => {
   }) => {
     await signIn(page, BUYER);
     await expect(page).toHaveURL(/\/catalogo$/);
+    await openAccountMenu(page);
     await page.getByRole("link", { name: "Avisos por WhatsApp" }).click();
     await expect(page).toHaveURL(/\/cuenta\/notificaciones$/);
     // Sin marcar el consentimiento no se guarda nada.

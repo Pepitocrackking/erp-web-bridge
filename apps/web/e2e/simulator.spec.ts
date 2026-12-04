@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { USERS, loginAndOpenCatalog } from "./helpers";
+import { USERS, loginAndOpenCatalog, signOut, searchProducts } from "./helpers";
 
 // Escenario del Gate 6: se edita el inventario del ERP simulado, se sincroniza de verdad y el
 // catálogo web de OTRO navegador cambia en vivo, con la conversión Bs/USD incluida.
@@ -13,8 +13,7 @@ async function openSimulator(page: Page, email: string) {
 }
 
 async function searchSku(page: Page, sku: string) {
-  await page.getByRole("searchbox", { name: "Buscar productos" }).fill(sku);
-  await page.getByRole("button", { name: "Buscar" }).click();
+  await searchProducts(page, sku);
 }
 
 async function syncChanges(page: Page) {
@@ -121,7 +120,7 @@ test.describe("simulador de ERP", () => {
     await loginAndOpenCatalog(page, USERS.staff);
     await page.goto("/admin/simulador");
     await expect(page).toHaveURL(/\/catalogo$/);
-    await page.getByRole("button", { name: "Salir" }).click();
+    await signOut(page);
 
     await loginAndOpenCatalog(page, USERS.otherOrgAdmin);
     await page.goto("/admin/simulador");

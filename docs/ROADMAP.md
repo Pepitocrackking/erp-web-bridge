@@ -437,7 +437,29 @@ Decisiones (autorización total del 2026-12-03, ya resueltas, no volver a pregun
 - [x] Ningún secreto aparece en la salida del asistente, en el registro ni en la línea de comandos del servicio.
 - [x] Desinstalar deja el equipo sin servicio y sin los archivos que creó el asistente (los datos y la configuración solo con la opción explícita).
 
+## Fase 24: Rediseño visual de la tienda
+Rama: `phase-24/storefront-redesign`
+
+Contexto (2026-12-04): el front funciona pero se ve muy simple (cabecera con muchos botones sueltos, categorías como una fila de píldoras, búsqueda con botón, carrito como botón con texto). Esta fase rediseña la parte que ve el cliente: el catálogo del comprador (`/catalogo`), la tienda pública (`/pedir/<tienda>`) y sus pantallas vecinas (carrito, pedido, mis pedidos, entrar, registro). No cambia ninguna regla de negocio, API ni base de datos.
+
+Decisiones (autorización total del 2026-12-04, ya resueltas, no volver a preguntar): (1) patrón de tienda moderna: cabecera fija con **hamburguesa a la izquierda** (abre un panel lateral con las **categorías**), buscador ancho al centro y, a la derecha, el **carrito** y el menú de cuenta; (2) el buscador **busca mientras se escribe** (espera ~350 ms tras la última tecla, sin Enter ni botón obligatorio; la lupa y Enter siguen funcionando, también sin JavaScript); (3) el carrito es **solo un icono de color con el número de productos** (la palabra va en el `aria-label` para lectores de pantalla); (4) el menú de cuenta (Mis pedidos, Avisos, Panel, Solicitudes, empresa, Salir) pasa a un menú desplegable de la cabecera; (5) se mantienen el color de marca esmeralda y el contraste (accesibilidad ≥ 90, PWA 100); (6) sin fuentes externas (pila del sistema) para no depender de internet ni de la CSP; (7) el panel de administración queda fuera de esta fase.
+
+- [x] **24.1** **Fundamentos visuales.** Tokens nuevos en `globals.css` (fondo suave, sombras, radios, color de acento para el contador del carrito, pila tipográfica del sistema), componentes base (`Badge`, `Chip`, `Card`) en `components/ui` y `docs/ui.md` actualizado. Pruebas de los componentes.
+- [x] **24.2** **Cabecera de tienda compartida.** `components/store/`: `StoreHeader` fija, `CategoryDrawer` (hamburguesa + panel lateral con `<dialog>` modal: foco atrapado, Esc, cierra al elegir), `LiveSearch` (búsqueda mientras se escribe con espera, conserva categoría y filtros, vuelve a la página 1, botón de lupa y de limpiar, enfoque estable), `CartButton` (icono de color, contador, sin la palabra) y `AccountMenu`. Pruebas unitarias de cada uno.
+- [x] **24.3** **Catálogo del comprador y tienda pública.** Las dos usan la cabecera nueva; tarjetas de producto rediseñadas (imagen o marcador, categoría, nombre, precio en USD y Bs con jerarquía, existencias, agregar); chip del filtro activo con «quitar», contador de resultados, estado vacío con salida, paginación clara y esqueleto de carga. Responsive de 360 px a escritorio.
+- [x] **24.4** **Pantallas vecinas.** Carrito, pedido (tienda pública), mis pedidos, entrar, registro, acceso y avisos con el mismo encabezado y estilo; el carrito de la cabecera sin texto en todas.
+- [x] **24.5** **Pruebas y evidencia.** E2E actualizados a los nuevos controles y nuevos (buscar sin Enter, hamburguesa con categorías, carrito sin texto con contador, teclado y móvil), Lighthouse (accesibilidad ≥ 90, PWA 100) y capturas de antes/después en `docs/evidence/phase-24/`. Web desplegada en la nube de pruebas.
+
+### Gate 24
+- [x] En `/catalogo` y `/pedir/<tienda>` las categorías solo aparecen dentro de la hamburguesa (esquina superior izquierda) y el panel se opera con teclado (abrir, Tab atrapado, Esc cierra, el foco vuelve a la hamburguesa).
+- [x] Escribir en el buscador filtra los productos sin pulsar Enter ni un botón; borrar el texto devuelve el catálogo completo; la categoría elegida se conserva.
+- [x] El carrito es un icono de color con el número de productos y sin la palabra «Carrito» a la vista; su nombre accesible sigue diciendo «Carrito».
+- [x] Sin desbordes horizontales a 360 px y cabecera usable en teléfono, tableta y escritorio.
+- [x] Lighthouse: accesibilidad ≥ 90 y PWA 100 en las pantallas rediseñadas; sin errores de consola ni de CSP.
+- [x] Suites completas en verde (web unitarias y E2E, API, scripts, RLS) y el CI del PR.
+
 ## Backlog posterior
+- **Rendimiento de `/pedir/<tienda>` tras el rediseño** (hallazgo de la Fase 24, ver `docs/evidence/phase-24.md`): bajó de 90–95 a ~66–80 en Lighthouse por la hidratación de más componentes de cliente (cabecera y selector de cantidad de cada tarjeta). Hidratar bajo demanda o aligerar; recuperar ≥ 90.
 - **«Repetir último pedido» en el bot de WhatsApp** (antes 21.3): botón en el menú que arma el carrito con las líneas del último pedido del cliente (solo SKU y cantidades; precio y crédito los decide la API) y lo lleva al resumen para confirmar. Pruebas del motor, E2E con el simulador y mención en `docs/whatsapp-bot.md`. Hacerla cuando Meta libere la cuenta.
 - Varias claves públicas del agente a la vez; instalador del agente para el primer despliegue; confirmar la actualización del agente por sincronización completada.
 - Sincronizar precios por lista desde el agente; multicompañía en Odoo.

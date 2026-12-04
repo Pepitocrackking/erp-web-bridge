@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-04T18:11:29.399Z",
+  "results": [
+    {
+      "path": "/pedir/demo",
+      "user": null,
+      "name": "/pedir/demo",
+      "finalUrl": "http://localhost:3100/pedir/demo",
+      "a11y": 1,
+      "pwa": null,
+      "extra": {
+        "performance": 0.66,
+        "best-practices": 1
+      },
+      "failed": [
+        {
+          "id": "largest-contentful-paint",
+          "title": "Largest Contentful Paint",
+          "score": 0.63,
+          "items": []
+        },
+        {
+          "id": "total-blocking-time",
+          "title": "Total Blocking Time",
+          "score": 0.18,
+          "items": []
+        },
+        {
+          "id": "max-potential-fid",
+          "title": "Max Potential First Input Delay",
+          "score": 0,
+          "items": []
+        },
+        {
+          "id": "interactive",
+          "title": "Time to Interactive",
+          "score": 0.92,
+          "items": []
+        },
+        {
+          "id": "mainthread-work-breakdown",
+          "title": "Minimize main-thread work",
+          "score": 0,
+          "items": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "id": "bootup-time",
+          "title": "Reduce JavaScript execution time",
+          "score": 0,
+          "items": [
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "id": "unused-javascript",
+          "title": "Reduce unused JavaScript",
+          "score": 0,
+          "items": [
+            "",
+            ""
+          ]
+        },
+        {
+          "id": "bf-cache",
+          "title": "Page prevented back/forward cache restoration",
+          "score": 0,
+          "items": [
+            "",
+            ""
+          ]
+        }
+      ]
+    }
+  ]
+}

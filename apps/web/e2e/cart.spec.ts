@@ -7,6 +7,7 @@ import {
   SUPABASE_URL,
   USERS,
   loginAndOpenCatalog,
+  searchProducts,
 } from "./helpers";
 
 // Comprador del seed: cliente C00001 (lista Mayorista, -10 %), límite $ 5.000, deuda $ 1.200,50 y un
@@ -14,8 +15,7 @@ import {
 // P00001 cuesta $ 4,23 en su lista y $ 4,02 desde 10 unidades (tramo de Fase 10); Bs. 154,40 con la tasa 36,50.
 
 async function addToCart(page: Page, sku: string, name: string, quantity: number) {
-  await page.getByRole("searchbox", { name: "Buscar productos" }).fill(sku);
-  await page.getByRole("button", { name: "Buscar" }).click();
+  await searchProducts(page, sku);
   await expect(page.getByRole("article", { name })).toBeVisible();
   // Esperar a que la página hidrate: `catalog-live` pasa a «live» desde un efecto del cliente. Si se escribe la
   // cantidad antes, React, al hidratar, devuelve el campo controlado a su estado inicial («1») entre el `fill` y el
@@ -44,11 +44,11 @@ const money = (text: string | null) =>
 test.describe("carrito y pedidos", () => {
   test("agrega, cambia cantidades, calcula en USD y Bs y quita líneas", async ({ page }) => {
     await loginAndOpenCatalog(page, USERS.customer);
-    await expect(page.getByTestId("cart-count")).toHaveText("(0)");
+    await expect(page.getByTestId("cart-count")).toHaveText("0");
     await addToCart(page, "P00001", "Producto demo 1", 10);
-    await expect(page.getByTestId("cart-count")).toHaveText("(1)");
+    await expect(page.getByTestId("cart-count")).toHaveText("1");
     await addToCart(page, "P00002", "Producto demo 2", 2);
-    await expect(page.getByTestId("cart-count")).toHaveText("(2)");
+    await expect(page.getByTestId("cart-count")).toHaveText("2");
     await openCart(page);
 
     // 10 unidades ya alcanzan el primer tramo: 10 x 4,02 = 40,20
@@ -112,7 +112,7 @@ test.describe("carrito y pedidos", () => {
 
     // El carrito quedó vacío y el crédito disponible bajó exactamente el total del pedido.
     await page.goto("/catalogo");
-    await expect(page.getByTestId("cart-count")).toHaveText("(0)");
+    await expect(page.getByTestId("cart-count")).toHaveText("0");
     await addToCart(page, "P00001", "Producto demo 1", 1);
     await openCart(page);
     const after = money(await page.getByTestId("credit-available").textContent());

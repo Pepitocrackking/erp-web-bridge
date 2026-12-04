@@ -1,7 +1,6 @@
 "use client";
 
 import { formatBs, formatUsd } from "@erp-web-bridge/shared-types";
-import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
   Alert,
@@ -61,7 +60,7 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
     return (
       <section
         aria-label="Pedido enviado"
-        className="rounded-lg border border-emerald-300 bg-emerald-50 p-6"
+        className="rounded-2xl border border-emerald-300 bg-emerald-50 p-6"
       >
         <h2 className="text-xl font-bold text-emerald-900">Pedido recibido</h2>
         <p className="mt-2" data-testid="placed-total">
@@ -83,12 +82,15 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
 
   if (cart.items.length === 0) {
     return (
-      <p className="rounded border border-dashed border-slate-300 p-8 text-center text-slate-600">
-        Tu carrito está vacío.{" "}
-        <Link href="/catalogo" className="underline">
+      <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+        <span className="inline-flex size-14 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+          <CartIcon aria-hidden="true" className="size-7" />
+        </span>
+        <p className="text-ink-muted">Tu carrito está vacío.</p>
+        <ButtonLink href="/catalogo" variant="primary">
           Ver el catálogo
-        </Link>
-      </p>
+        </ButtonLink>
+      </div>
     );
   }
 
@@ -134,103 +136,113 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
         </Alert>
       )}
 
-      <table className="w-full text-left text-sm">
-        <caption className="sr-only">Productos del carrito</caption>
-        <thead>
-          <tr className="border-b border-slate-300">
-            <th scope="col" className="py-2">
-              Producto
-            </th>
-            <th scope="col">Precio</th>
-            <th scope="col">Cantidad</th>
-            <th scope="col" className="text-right">
-              Subtotal
-            </th>
-            <th scope="col">
-              <span className="sr-only">Quitar</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {(quote?.lines ?? []).map((line) => (
-            <tr
-              key={line.sku}
-              className="border-b border-slate-200 align-top"
-              data-testid={`line-${line.sku}`}
-            >
-              <td className="py-3">
-                <p className="font-medium">{line.name}</p>
-                <p className="text-xs text-slate-500">{line.sku}</p>
-                {line.stockWarning && <p className="text-xs text-amber-700">{line.stockWarning}</p>}
-              </td>
-              <td>
-                {formatUsd(line.unitUsd)}
-                <br />
-                <span className="text-xs text-slate-600">{formatBs(line.unitBs)}</span>
-                {(() => {
-                  const notes = tierNotes(line);
-                  return (
-                    <>
-                      {notes.applied && (
-                        <p
-                          data-testid={`tier-applied-${line.sku}`}
-                          className="mt-1 text-xs text-emerald-700"
-                        >
-                          {notes.applied}
-                        </p>
-                      )}
-                      {notes.next && (
-                        <p
-                          data-testid={`tier-next-${line.sku}`}
-                          className="mt-1 text-xs text-sky-700"
-                        >
-                          {notes.next}
-                        </p>
-                      )}
-                    </>
-                  );
-                })()}
-              </td>
-              <td>
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  defaultValue={line.quantity}
-                  key={`${line.sku}-${line.quantity}`}
-                  aria-label={`Cantidad de ${line.name}`}
-                  onBlur={(e) => cart.setQty(line.sku, Number(e.target.value))}
-                  className="w-20 rounded border border-slate-300 px-2 py-1"
-                />
-              </td>
-              <td className="text-right">
-                <span data-testid={`line-usd-${line.sku}`}>{formatUsd(line.lineUsd)}</span>
-                <br />
-                <span className="text-xs text-slate-600">{formatBs(line.lineBs)}</span>
-              </td>
-              <td className="pl-2 text-right">
-                <Button
-                  variant="ghostDanger"
-                  size="sm"
-                  onClick={() => cart.remove(line.sku)}
-                  aria-label={`Quitar ${line.name}`}
-                  icon={<DeleteIcon className="size-4" />}
-                >
-                  Quitar
-                </Button>
-              </td>
+      <div className="overflow-hidden rounded-2xl bg-white p-3 shadow-(--shadow-card) ring-1 ring-slate-200 sm:p-5">
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">Productos del carrito</caption>
+          <thead className="max-sm:sr-only">
+            <tr className="border-b border-slate-300 text-xs tracking-wide text-ink-muted uppercase">
+              <th scope="col" className="py-2">
+                Producto
+              </th>
+              <th scope="col">Precio</th>
+              <th scope="col">Cantidad</th>
+              <th scope="col" className="text-right">
+                Subtotal
+              </th>
+              <th scope="col">
+                <span className="sr-only">Quitar</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(quote?.lines ?? []).map((line) => (
+              <tr
+                key={line.sku}
+                className="border-b border-slate-200 align-top max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-2 max-sm:py-3"
+                data-testid={`line-${line.sku}`}
+              >
+                <td className="py-3 max-sm:col-span-2 max-sm:py-0">
+                  <p className="font-medium">{line.name}</p>
+                  <p className="text-xs text-slate-500">{line.sku}</p>
+                  {line.stockWarning && (
+                    <p className="text-xs text-amber-700">{line.stockWarning}</p>
+                  )}
+                </td>
+                <td className="max-sm:text-sm">
+                  <span className="text-xs text-ink-muted sm:hidden">Precio: </span>
+                  {formatUsd(line.unitUsd)}
+                  <br />
+                  <span className="text-xs text-slate-600">{formatBs(line.unitBs)}</span>
+                  {(() => {
+                    const notes = tierNotes(line);
+                    return (
+                      <>
+                        {notes.applied && (
+                          <p
+                            data-testid={`tier-applied-${line.sku}`}
+                            className="mt-1 text-xs text-emerald-700"
+                          >
+                            {notes.applied}
+                          </p>
+                        )}
+                        {notes.next && (
+                          <p
+                            data-testid={`tier-next-${line.sku}`}
+                            className="mt-1 text-xs text-sky-700"
+                          >
+                            {notes.next}
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    defaultValue={line.quantity}
+                    key={`${line.sku}-${line.quantity}`}
+                    aria-label={`Cantidad de ${line.name}`}
+                    onBlur={(e) => cart.setQty(line.sku, Number(e.target.value))}
+                    className="w-20 rounded-lg border border-slate-300 px-2 py-1.5"
+                  />
+                </td>
+                <td className="text-right max-sm:self-end">
+                  <span data-testid={`line-usd-${line.sku}`} className="font-semibold">
+                    {formatUsd(line.lineUsd)}
+                  </span>
+                  <br />
+                  <span className="text-xs text-slate-600">{formatBs(line.lineBs)}</span>
+                </td>
+                <td className="pl-2 text-right max-sm:col-span-2 max-sm:pl-0">
+                  <Button
+                    variant="ghostDanger"
+                    size="sm"
+                    onClick={() => cart.remove(line.sku)}
+                    aria-label={`Quitar ${line.name}`}
+                    icon={<DeleteIcon className="size-4" />}
+                  >
+                    Quitar
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {!quote && !loadError && <p className="text-slate-600">Calculando precios…</p>}
 
       {quote && (
-        <section aria-label="Resumen" className="rounded-lg border border-slate-200 p-4">
+        <section
+          aria-label="Resumen"
+          className="rounded-2xl bg-white p-5 shadow-(--shadow-card) ring-1 ring-slate-200"
+        >
           <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
             <dt className="font-semibold">Total del pedido</dt>
-            <dd className="text-right font-semibold" data-testid="total-usd">
+            <dd className="text-right text-xl font-bold" data-testid="total-usd">
               {formatUsd(quote.totalUsd)}
             </dd>
             <dt className="text-slate-600">En bolívares (tasa {formatBs(quote.rateBs)})</dt>
@@ -263,7 +275,7 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
           onChange={(e) => setNotes(e.target.value)}
           maxLength={500}
           rows={2}
-          className="rounded border border-slate-300 px-3 py-2 font-normal"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal"
         />
       </label>
 

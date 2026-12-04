@@ -8,6 +8,7 @@ import {
   USERS,
   loginAndOpenCatalog,
   psql,
+  searchProducts,
 } from "./helpers";
 
 // Gate 10: precios por lista y por volumen, de punta a punta.
@@ -22,8 +23,7 @@ const BUYER_B = `pricing-b-${Date.now().toString(36)}@demo-saint.test`;
 const NOTE = "Gate 10 (E2E de precios)";
 
 async function search(page: Page, sku: string) {
-  await page.getByRole("searchbox", { name: "Buscar productos" }).fill(sku);
-  await page.getByRole("button", { name: "Buscar" }).click();
+  await searchProducts(page, sku);
   await expect(page.getByRole("article", { name: NAME })).toBeVisible();
 }
 

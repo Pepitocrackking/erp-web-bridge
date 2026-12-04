@@ -1,6 +1,13 @@
 import { formatBs } from "@erp-web-bridge/shared-types";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import {
+  CategoryDrawer,
+  EmptyState,
+  FilterChip,
+  LiveSearch,
+  Pagination,
+} from "../../components/store";
+import { Badge } from "../../components/ui";
 import {
   fetchCatalog,
   fetchCategories,
@@ -10,12 +17,9 @@ import {
 } from "../../lib/catalog";
 import { createClient } from "../../lib/supabase/server";
 import { cartScope } from "../../lib/cart";
-import { OrgSwitcher } from "../org-switcher";
-import { CartLink } from "./cart-link";
+import { BuyerHeader } from "../buyer-header";
 import { CatalogLive } from "./catalog-live";
 import { ProductCard } from "./product-card";
-import { ButtonLink, Button, SearchIcon, UserIcon } from "../../components/ui";
-import { SignOutButton } from "../sign-out-button";
 
 export const metadata = { title: "Catálogo · ERP Web Bridge" };
 
@@ -51,128 +55,82 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   ]);
 
   return (
-    <main className="mx-auto max-w-6xl p-4 sm:p-8">
-      <CatalogLive orgId={membership.orgId} />
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold">{membership.orgName}</h1>
-          <p className="text-sm text-slate-600" data-testid="rate">
+    <>
+      <BuyerHeader
+        userId={user.id}
+        membership={membership}
+        memberships={memberships}
+        returnTo="/catalogo"
+        menu={
+          <CategoryDrawer
+            storeName={membership.orgName}
+            all={{
+              label: "Todas las categorías",
+              href: href(params, { category: "", page: 1 }),
+              active: params.category === "",
+            }}
+            categories={categories.map((c) => ({
+              label: c.category,
+              href: href(params, { category: c.category, page: 1 }),
+              count: c.count,
+              active: params.category === c.category,
+            }))}
+          />
+        }
+        search={
+          <LiveSearch
+            label="Buscar productos"
+            placeholder="Buscar por nombre o código"
+            hidden={params.category ? { category: params.category } : {}}
+          />
+        }
+      />
+      <main className="mx-auto max-w-6xl px-3 py-5 sm:px-8">
+        <CatalogLive orgId={membership.orgId} />
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          <Badge tone="info" size="md" data-testid="rate">
             Tasa del día: {formatBs(membership.rateBs)} por USD
+          </Badge>
+          {params.category && (
+            <FilterChip
+              label={params.category}
+              removeHref={href(params, { category: "", page: 1 })}
+              removeLabel={`Quitar la categoría ${params.category}`}
+            />
+          )}
+          <p className="ml-auto text-sm text-ink-muted" data-testid="result-count">
+            {catalog.total === 1 ? "1 producto" : `${catalog.total} productos`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <OrgSwitcher
-            memberships={memberships}
-            currentOrgId={membership.orgId}
-            returnTo="/catalogo"
-          />
-          {membership.role === "customer" && (
-            <CartLink userId={cartScope(user.id, membership.orgId)} />
-          )}
-          {membership.role === "customer" && (
-            <ButtonLink href="/pedidos" size="sm">
-              Mis pedidos
-            </ButtonLink>
-          )}
-          {membership.role === "customer" && (
-            <ButtonLink href="/cuenta/notificaciones" size="sm">
-              Avisos por WhatsApp
-            </ButtonLink>
-          )}
-          {membership.role !== "customer" && (
-            <ButtonLink href="/admin" size="sm" icon={<UserIcon className="size-4" />}>
-              Panel
-            </ButtonLink>
-          )}
-          {(membership.role === "owner" || membership.role === "admin") && (
-            <ButtonLink href="/admin/solicitudes" size="sm">
-              Solicitudes de acceso
-            </ButtonLink>
-          )}
-          <SignOutButton />
-        </div>
-      </header>
 
-      <form action="/catalogo" method="get" role="search" className="mb-4 flex gap-2">
-        <input
-          type="search"
-          name="q"
-          defaultValue={params.q}
-          placeholder="Buscar por nombre o código"
-          aria-label="Buscar productos"
-          className="min-w-0 flex-1 rounded border border-slate-300 px-3 py-2"
-        />
-        {params.category && <input type="hidden" name="category" value={params.category} />}
-        <Button type="submit" icon={<SearchIcon className="size-4" />}>
-          Buscar
-        </Button>
-      </form>
-
-      <nav aria-label="Categorías" className="mb-6 flex flex-wrap gap-2">
-        <Link
-          href={href(params, { category: "", page: 1 })}
-          aria-current={params.category === "" ? "page" : undefined}
-          className={`rounded-full border px-3 py-1 text-sm ${params.category === "" ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-300"}`}
-        >
-          Todas
-        </Link>
-        {categories.map((c) => (
-          <Link
-            key={c.category}
-            href={href(params, { category: c.category, page: 1 })}
-            aria-current={params.category === c.category ? "page" : undefined}
-            className={`rounded-full border px-3 py-1 text-sm ${params.category === c.category ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-300"}`}
+        {catalog.items.length === 0 ? (
+          <EmptyState
+            clearHref={params.q || params.category ? "/catalogo" : undefined}
+            clearLabel="Quitar los filtros"
           >
-            {c.category} ({c.count})
-          </Link>
-        ))}
-      </nav>
+            No hay productos que coincidan con la búsqueda.
+          </EmptyState>
+        ) : (
+          <ul className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {catalog.items.map((item) => (
+              <li key={item.id}>
+                <ProductCard
+                  item={item}
+                  buyerId={buyer ? cartScope(user.id, membership.orgId) : undefined}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
 
-      <p className="mb-4 text-sm text-slate-600" data-testid="result-count">
-        {catalog.total === 1 ? "1 producto" : `${catalog.total} productos`}
-      </p>
-
-      {catalog.items.length === 0 ? (
-        <p className="rounded border border-dashed border-slate-300 p-8 text-center text-slate-600">
-          No hay productos que coincidan con la búsqueda.
-        </p>
-      ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {catalog.items.map((item) => (
-            <li key={item.id}>
-              <ProductCard
-                item={item}
-                buyerId={buyer ? cartScope(user.id, membership.orgId) : undefined}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {catalog.pageCount > 1 && (
-        <nav
-          aria-label="Paginación"
-          className="mt-8 flex items-center justify-center gap-4 text-sm"
-        >
-          {catalog.page > 1 ? (
-            <Link href={href(params, { page: catalog.page - 1 })} rel="prev" className="underline">
-              ← Anterior
-            </Link>
-          ) : (
-            <span className="text-slate-500">← Anterior</span>
-          )}
-          <span>
-            Página {catalog.page} de {catalog.pageCount}
-          </span>
-          {catalog.page < catalog.pageCount ? (
-            <Link href={href(params, { page: catalog.page + 1 })} rel="next" className="underline">
-              Siguiente →
-            </Link>
-          ) : (
-            <span className="text-slate-500">Siguiente →</span>
-          )}
-        </nav>
-      )}
-    </main>
+        <Pagination
+          label="Paginación"
+          page={catalog.page}
+          pageCount={catalog.pageCount}
+          prevHref={href(params, { page: catalog.page - 1 })}
+          nextHref={href(params, { page: catalog.page + 1 })}
+        />
+      </main>
+    </>
   );
 }

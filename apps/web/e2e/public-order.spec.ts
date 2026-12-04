@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { psql } from "./helpers";
+import { openCategories, psql, searchProducts } from "./helpers";
 
 /**
  * Fase 22.3: la página pública `/pedir/<slug>`, sin iniciar sesión, de punta a punta (navegador → Next → API → base).
@@ -77,32 +77,52 @@ test.describe.serial("Fase 22.3: pedir sin cuenta en /pedir/<slug>", () => {
 
   test("busca, filtra por categoría y por existencias", async ({ page }) => {
     await page.goto(`/pedir/${SLUG}`);
-    await page.getByLabel("Buscar producto").fill("MAIZ");
-    await page.getByRole("button", { name: "Buscar" }).click();
+    await searchProducts(page, "MAIZ", "Buscar producto");
     await expect(page.getByRole("article")).toHaveCount(1);
     await expect(page.getByRole("article", { name: "Harina de maíz" })).toBeVisible();
 
     await page.goto(`/pedir/${SLUG}`);
-    await page.getByRole("link", { name: /^Limpieza/ }).click();
+    const drawer = await openCategories(page);
+    await drawer.getByRole("link", { name: /^Limpieza/ }).click();
     await expect(page.getByRole("article")).toHaveCount(1);
     await expect(page.getByRole("article", { name: "Jabón de baño" })).toBeVisible();
 
     await page.goto(`/pedir/${SLUG}`);
-    await page.getByRole("link", { name: "Solo disponibles" }).click();
+    await (await openCategories(page)).getByRole("link", { name: "Solo disponibles" }).click();
     await expect(page.getByRole("article")).toHaveCount(2);
     await expect(page.getByRole("article", { name: "Aceite de girasol" })).toHaveCount(0);
+  });
+
+  test("la búsqueda filtra mientras se escribe, sin Enter, y el carrito es solo un icono", async ({
+    page,
+  }) => {
+    await page.goto(`/pedir/${SLUG}`);
+    await page.waitForLoadState("networkidle");
+    const total = await page.getByRole("article").count();
+    expect(total).toBeGreaterThan(1);
+    await page.getByLabel("Buscar producto").pressSequentially("JAB", { delay: 40 });
+    await expect(page).toHaveURL(/q=JAB/);
+    await expect(page.getByRole("article")).toHaveCount(1);
+    await expect(page.getByRole("article", { name: "Jabón de baño" })).toBeVisible();
+    await page.getByRole("button", { name: "Borrar la búsqueda" }).click();
+    await expect(page.getByRole("article")).toHaveCount(total);
+
+    const cart = page.getByTestId("cart-link");
+    await expect(cart).toHaveAccessibleName(/^Mi pedido, (vacío|\d+ productos?)$/);
+    await expect(cart).not.toContainText("pedido");
+    await expect(cart.locator("svg")).toBeVisible();
   });
 
   test("agrega productos, ve el total y el carrito se conserva al recargar", async ({ page }) => {
     await page.goto(`/pedir/${SLUG}`);
     await page.waitForLoadState("networkidle"); // hidratación terminada antes de escribir la cantidad
-    await expect(page.getByTestId("cart-count")).toHaveText("(0)");
+    await expect(page.getByTestId("cart-count")).toHaveText("0");
     await page.getByLabel("Cantidad de Harina de maíz").fill("3");
     await page.getByRole("button", { name: "Agregar Harina de maíz al pedido" }).click();
     await page.getByRole("button", { name: "Agregar Jabón de baño al pedido" }).click();
-    await expect(page.getByTestId("cart-count")).toHaveText("(2)");
+    await expect(page.getByTestId("cart-count")).toHaveText("2");
     await page.reload();
-    await expect(page.getByTestId("cart-count")).toHaveText("(2)");
+    await expect(page.getByTestId("cart-count")).toHaveText("2");
 
     await page.getByTestId("cart-link").click();
     await expect(page).toHaveURL(new RegExp(`/pedir/${SLUG}/pedido$`));
@@ -157,7 +177,7 @@ test.describe.serial("Fase 22.3: pedir sin cuenta en /pedir/<slug>", () => {
 
     // El carrito quedó vacío.
     await page.goto(`/pedir/${SLUG}`);
-    await expect(page.getByTestId("cart-count")).toHaveText("(0)");
+    await expect(page.getByTestId("cart-count")).toHaveText("0");
   });
 
   test("con la cédula de un cliente de Saint el pedido es suyo y la página no muestra nada de él", async ({
@@ -200,12 +220,13 @@ test.describe.serial("Fase 22.3: pedir sin cuenta en /pedir/<slug>", () => {
   }) => {
     await page.goto(`/pedir/${SLUG}`);
     await page.getByLabel("Cantidad de Jabón de baño").focus();
+    await page.keyboard.press("Tab"); // «Más unidades»
     await page.keyboard.press("Tab");
     await expect(
       page.getByRole("button", { name: "Agregar Jabón de baño al pedido" }),
     ).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByTestId("cart-count")).toHaveText("(1)");
+    await expect(page.getByTestId("cart-count")).toHaveText("1");
   });
 
   test("una tienda que no existe, o que no activó pedidos públicos, muestra el aviso (404)", async ({

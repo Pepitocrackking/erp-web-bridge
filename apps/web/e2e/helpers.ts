@@ -53,3 +53,45 @@ export function psql(sql: string): string {
     { encoding: "utf8" },
   ).trim();
 }
+
+/**
+ * Abre el menú de la cuenta (esquina superior derecha de la tienda). Reintenta: si el clic llega antes de que la página
+ * hidrate, no hace nada, y volver a pulsar lo abre.
+ */
+export async function openAccountMenu(page: Page) {
+  const panel = page.getByTestId("account-panel");
+  await expect(async () => {
+    if (!(await panel.isVisible())) await page.getByRole("button", { name: "Mi cuenta" }).click();
+    await expect(panel).toBeVisible({ timeout: 1000 });
+  }).toPass();
+}
+
+/** Cierra la sesión desde donde esté: en las pantallas de la tienda «Salir» vive en el menú de la cuenta. */
+export async function signOut(page: Page) {
+  const exit = page.getByRole("button", { name: "Salir" });
+  await expect(async () => {
+    if (!(await exit.isVisible())) await page.getByRole("button", { name: "Mi cuenta" }).click();
+    await expect(exit).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await exit.click();
+}
+
+/** Abre el panel lateral de categorías (la hamburguesa). Reintenta por la misma razón que `openAccountMenu`. */
+export async function openCategories(page: Page) {
+  const drawer = page.getByRole("dialog", { name: "Categorías" });
+  await expect(async () => {
+    if (!(await drawer.isVisible())) await page.getByRole("button", { name: "Categorías" }).click();
+    await expect(drawer).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return drawer;
+}
+
+/**
+ * Busca en la tienda y espera a que la búsqueda llegue a la dirección: ahora se aplica en el navegador (sin recargar la
+ * página), así que un clic en «Buscar» ya no basta para saber que los resultados cambiaron.
+ */
+export async function searchProducts(page: Page, text: string, label = "Buscar productos") {
+  await page.getByRole("searchbox", { name: label }).fill(text);
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("q") ?? "").toBe(text.trim());
+}

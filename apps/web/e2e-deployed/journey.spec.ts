@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { devices, expect, test } from "@playwright/test";
+import { searchProducts } from "./search";
 
 // Gate 17 (parte automática) contra la web DESPLEGADA: un comprador NUEVO completa solicitud de
 // acceso, aprobación, pedido y consulta de su historial, sin ayuda, en un teléfono emulado.
@@ -105,8 +106,7 @@ test.describe("recorrido de un comprador nuevo (teléfono emulado, nube)", () =>
     // 4. El comprador ya entra al catálogo de la empresa y hace un pedido.
     await page.goto("/catalogo");
     await expect(page).toHaveURL(/\/catalogo$/);
-    await page.getByRole("searchbox", { name: "Buscar productos" }).fill("SMOKE-001");
-    await page.getByRole("button", { name: "Buscar" }).click();
+    await searchProducts(page, "SMOKE-001");
     const name = "Producto de prueba (humo)";
     const qty = page.getByLabel(`Cantidad de ${name}`);
     await expect(async () => {

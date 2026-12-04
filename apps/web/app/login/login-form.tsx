@@ -5,7 +5,7 @@ import { Alert, Button, LoginIcon, cn } from "../../components/ui";
 import { signIn, type LoginState } from "./actions";
 
 const initial: LoginState = { error: null };
-const INPUT = "rounded border px-3 py-2 text-base font-normal";
+const INPUT = "rounded-lg border bg-white px-3 py-2 text-base font-normal";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(signIn, initial);
