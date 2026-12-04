@@ -1,32 +1,12 @@
-"use client";
-
-import { useState } from "react";
-import { ProductIcon } from "../ui";
+import { ImagePlaceholder } from "./image-placeholder";
+import { RemoteProductImage } from "./remote-product-image";
 
 /**
- * Imagen del producto o, si no tiene (o su URL no carga), un marcador bajo con su icono: un catálogo sin fotos no
- * desperdicia media pantalla en cuadros vacíos. Las imágenes son URLs externas que gestiona el panel: `<img>` evita
- * configurar dominios en Next.
+ * Imagen del producto o, si no tiene, un marcador bajo con su icono: un catálogo sin fotos no desperdicia media pantalla
+ * en cuadros vacíos. Sin imagen es una pieza de servidor (nada que hidratar en cada tarjeta); solo con imagen entra el
+ * componente de cliente, que además cambia al marcador si la URL no carga.
  */
 export function ProductImage({ src, name }: { src?: string | null; name: string }) {
-  const [failed, setFailed] = useState(false);
-  if (src && !failed) {
-    return (
-      <div className="aspect-[4/3] overflow-hidden bg-slate-100">
-        <img
-          src={src}
-          alt={name}
-          loading="lazy"
-          onError={() => setFailed(true)}
-          className="h-full w-full object-cover"
-        />
-      </div>
-    );
-  }
-  return (
-    <div className="flex h-24 items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400">
-      <ProductIcon aria-hidden="true" className="size-10" strokeWidth={1.25} />
-      <span className="sr-only">Sin imagen</span>
-    </div>
-  );
+  if (src) return <RemoteProductImage src={src} name={name} />;
+  return <ImagePlaceholder />;
 }

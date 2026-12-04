@@ -68,6 +68,30 @@ nombres de dominio: `CartIcon`, `LogoutIcon`, `LoginIcon`, `SearchIcon`, `Dollar
 Para uno nuevo, añade una línea ahí; no importes `lucide-react` directamente en las pantallas.
 Tamaño habitual dentro de un botón: `className="size-4"`.
 
+## Tienda (`components/store/`)
+
+Las pantallas que ve el cliente (catálogo del comprador `/catalogo`, tienda pública `/pedir/<slug>`, carrito,
+mis pedidos, entrar y crear cuenta) comparten estas piezas:
+
+| Pieza | Qué es |
+| --- | --- |
+| `StoreHeader` | Cabecera fija: hamburguesa y nombre a la izquierda, buscador al centro, acciones a la derecha. En teléfono el buscador baja a una segunda fila. `nameAs="p"` cuando la pantalla tiene su propio `<h1>` |
+| `CategoryDrawer` | La hamburguesa. Abre un panel lateral (`<dialog>` modal nativo) con las categorías y los filtros rápidos; Esc, el fondo y elegir cierran; el foco vuelve a la hamburguesa |
+| `LiveSearch` | Buscador que filtra **mientras se escribe** (350 ms tras la última tecla, sin Enter). Conserva los demás filtros y vuelve a la página 1. La lupa y Enter buscan al instante; sin JavaScript es un formulario GET normal |
+| `CartButton` | El carrito: un icono de color con el número de productos y **sin la palabra** a la vista (el nombre accesible sí: «Carrito, 2 productos») |
+| `AccountMenu` | Menú de la cuenta (esquina superior derecha): enlaces, cambiar de empresa y «Salir» |
+| `FilterChip`, `EmptyState`, `Pagination`, `ProductImage`, `StockBadge`, `QuantityStepper`, `AuthShell` | Etiqueta de filtro activo, estado sin resultados, páginas, imagen con respaldo, existencias, cantidad con − y +, marco de entrar y crear cuenta |
+
+`app/buyer-header.tsx` arma la cabecera de la persona con sesión (carrito solo para compradores, enlaces según su rol).
+
+- **Un componente no cruza de servidor a cliente.** Las páginas son de servidor: a un componente de cliente solo se le
+  pasan datos serializables. Por eso `AccountMenu` recibe el icono por nombre (`icon: "orders"`), no el componente.
+- **Los textos son contrato de las pruebas:** «← Anterior», «Siguiente →», «Página N de M», «No hay productos que
+  coincidan con la búsqueda.» y los `data-testid` (`rate`, `result-count`, `price-usd`, `cart-count`…).
+- **Buscar en las pruebas E2E:** usa `searchProducts(page, texto)` de `e2e/helpers.ts`: espera a que `?q=` llegue a la
+  dirección, porque ya no se recarga la página. Las categorías están en el panel: `openCategories(page)`; «Salir» y los
+  enlaces de la cuenta, en el menú: `signOut(page)` y `openAccountMenu(page)`.
+
 ## Alertas y avisos
 
 Tres piezas, cada una para un caso:

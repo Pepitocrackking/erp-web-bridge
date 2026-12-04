@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { PUBLIC_ORDER_MAX_LINES } from "@erp-web-bridge/shared-types";
 import { QuantityStepper } from "../../../components/store";
-import { Button, CartIcon, notify } from "../../../components/ui";
+import { Button, notify } from "../../../components/ui";
 import { parsePublicQuantity, publicCartScope } from "../../../lib/public-order";
 import { useCart } from "../../../lib/use-cart";
 
@@ -32,7 +32,6 @@ export function PublicAddToCart({ slug, sku, name }: { slug: string; sku: string
         type="submit"
         disabled={parsed === null}
         aria-label={`Agregar ${name} al pedido`}
-        icon={<CartIcon className="size-4" />}
         className="h-9 min-w-0 flex-1 rounded-lg px-3 py-0 text-sm"
       >
         Agregar

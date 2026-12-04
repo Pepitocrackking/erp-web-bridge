@@ -1,6 +1,6 @@
 "use client";
 
-import { AddIcon, RemoveIcon, cn } from "../ui";
+import { cn } from "../ui";
 
 /** Cantidad con botones de menos y más. El campo sigue siendo un número que se puede escribir (y lo valida quien lo usa). */
 export function QuantityStepper({
@@ -39,7 +39,9 @@ export function QuantityStepper({
         aria-label={`Menos unidades de ${name}`}
         className={button}
       >
-        <RemoveIcon aria-hidden="true" className="size-4" />
+        <span aria-hidden="true" className="text-lg leading-none">
+          −
+        </span>
       </button>
       <input
         type="number"
@@ -59,7 +61,9 @@ export function QuantityStepper({
         aria-label={`Más unidades de ${name}`}
         className={button}
       >
-        <AddIcon aria-hidden="true" className="size-4" />
+        <span aria-hidden="true" className="text-lg leading-none">
+          +
+        </span>
       </button>
     </div>
   );

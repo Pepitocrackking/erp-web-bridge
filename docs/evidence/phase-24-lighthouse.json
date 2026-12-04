@@ -1,0 +1,95 @@
+{
+  "date": "2026-12-04T17:17:11.529Z",
+  "results": [
+    {
+      "path": "/login",
+      "user": null,
+      "name": "Entrar",
+      "finalUrl": "http://localhost:3100/login",
+      "a11y": 1,
+      "pwa": 1,
+      "extra": {},
+      "failed": []
+    },
+    {
+      "path": "/registro",
+      "user": null,
+      "name": "Crear cuenta",
+      "finalUrl": "http://localhost:3100/registro",
+      "a11y": 1,
+      "pwa": 1,
+      "extra": {},
+      "failed": []
+    },
+    {
+      "path": "/catalogo",
+      "user": "cliente@demo-saint.test",
+      "name": "Catálogo (comprador)",
+      "finalUrl": "http://localhost:3100/catalogo",
+      "a11y": 1,
+      "pwa": 1,
+      "extra": {},
+      "failed": []
+    },
+    {
+      "path": "/carrito",
+      "user": "cliente@demo-saint.test",
+      "name": "Carrito",
+      "finalUrl": "http://localhost:3100/carrito",
+      "a11y": 1,
+      "pwa": 1,
+      "extra": {},
+      "failed": []
+    },
+    {
+      "path": "/pedidos",
+      "user": "cliente@demo-saint.test",
+      "name": "Mis pedidos",
+      "finalUrl": "http://localhost:3100/pedidos",
+      "a11y": 1,
+      "pwa": 1,
+      "extra": {},
+      "failed": []
+    },
+    {
+      "path": "/admin",
+      "user": "admin@demo-saint.test",
+      "name": "Panel",
+      "finalUrl": "http://localhost:3100/admin",
+      "a11y": 1,
+      "pwa": 1,
+      "extra": {},
+      "failed": []
+    },
+    {
+      "path": "/admin/solicitudes",
+      "user": "admin@demo-saint.test",
+      "name": "Solicitudes de acceso",
+      "finalUrl": "http://localhost:3100/admin/solicitudes",
+      "a11y": 1,
+      "pwa": 1,
+      "extra": {},
+      "failed": []
+    },
+    {
+      "path": "/admin/precios",
+      "user": "admin@demo-saint.test",
+      "name": "Precios y listas",
+      "finalUrl": "http://localhost:3100/admin/precios",
+      "a11y": 1,
+      "pwa": 1,
+      "extra": {},
+      "failed": []
+    },
+    {
+      "path": "/admin/notificaciones",
+      "user": "admin@demo-saint.test",
+      "name": "Avisos por WhatsApp (panel)",
+      "finalUrl": "http://localhost:3100/admin/notificaciones",
+      "a11y": 1,
+      "pwa": 1,
+      "extra": {},
+      "failed": []
+    }
+  ]
+}

@@ -152,6 +152,7 @@ test.describe("selector de empresa", () => {
     await loginAndOpenCatalog(page, USERS.admin);
     await expect(page.getByRole("heading", { name: "Distribuidora Demo" })).toBeVisible();
 
+    await openAccountMenu(page); // el selector de empresa vive en el menú de la cuenta
     const select = page.getByLabel("Empresa");
     await expect(select.locator("option")).toHaveText(["Distribuidora Demo", "Comercial Beta"]);
     await select.selectOption({ label: "Comercial Beta" });
@@ -175,6 +176,8 @@ test.describe("selector de empresa", () => {
 
   test("con una sola empresa no hay selector", async ({ page }) => {
     await loginAndOpenCatalog(page, USERS.customer);
+    await openAccountMenu(page);
+    await expect(page.getByRole("link", { name: "Mis pedidos" })).toBeVisible(); // el menú sí está abierto
     await expect(page.getByLabel("Empresa")).toHaveCount(0);
   });
 
