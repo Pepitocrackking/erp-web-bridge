@@ -203,6 +203,76 @@ describe("pedidos públicos: catálogo y pedido sin cuenta (Postgres real)", () 
     });
   });
 
+  describe("GET stores (portada, Fase 25)", () => {
+    const list = async () => {
+      const res = await http().get("/v1/public/stores");
+      expect(res.status).toBe(200);
+      return res.body as { stores: { slug: string; name: string; product_count: number }[] };
+    };
+    const mine = async () => (await list()).stores.find((x) => x.slug === s.tenant.slug);
+
+    it("sin credenciales lista la tienda habilitada con su nombre y sus productos activos", async () => {
+      // P1, P2 y LIST están activos; P3 no.
+      expect(await mine()).toEqual({
+        slug: s.tenant.slug,
+        name: expect.stringMatching(/^Test /),
+        product_count: 3,
+      });
+    });
+
+    it("solo trae slug, nombre y cantidad: nada de la organización ni de sus clientes", async () => {
+      const { stores } = await list();
+      expect(stores.length).toBeGreaterThan(0);
+      for (const store of stores) {
+        expect(Object.keys(store).sort()).toEqual(["name", "product_count", "slug"]);
+      }
+      const text = JSON.stringify(stores);
+      expect(text).not.toContain("Distribuidora Secreta");
+      expect(text).not.toContain("CONSUMIDOR FINAL");
+      expect(text).not.toContain(s.tenant.orgId);
+    });
+
+    it("una tienda sin pedidos públicos no sale", async () => {
+      // `other` existe pero nunca los activó.
+      expect((await list()).stores.find((x) => x.slug === other.slug)).toBeUndefined();
+    });
+
+    it("al apagar los pedidos públicos, a una tienda inactiva o con el cliente genérico inactivo la sacan de la lista", async () => {
+      await pool.query(
+        "UPDATE public.public_order_settings SET enabled = false WHERE org_id = $1",
+        [s.tenant.orgId],
+      );
+      expect(await mine()).toBeUndefined();
+      await pool.query("UPDATE public.public_order_settings SET enabled = true WHERE org_id = $1", [
+        s.tenant.orgId,
+      ]);
+      expect(await mine()).toBeDefined();
+      await pool.query("UPDATE public.organizations SET is_active = false WHERE id = $1", [
+        s.tenant.orgId,
+      ]);
+      expect(await mine()).toBeUndefined();
+      await pool.query("UPDATE public.organizations SET is_active = true WHERE id = $1", [
+        s.tenant.orgId,
+      ]);
+      await pool.query("UPDATE public.b2b_customers SET is_active = false WHERE id = $1", [
+        s.generic,
+      ]);
+      expect(await mine()).toBeUndefined();
+    });
+
+    it("sale por orden de nombre", async () => {
+      const { stores } = await list();
+      const names = stores.map((x) => x.name.toLowerCase());
+      expect(names).toEqual([...names].sort());
+    });
+
+    it("las tiendas de la lista responden en su catálogo público (la misma regla)", async () => {
+      const { stores } = await list();
+      const res = await catalog(stores[0]!.slug);
+      expect(res.status).toBe(200);
+    });
+  });
+
   describe("GET catalog", () => {
     it("no pide autenticación y muestra el precio público en USD y Bs", async () => {
       const res = await catalog();

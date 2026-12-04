@@ -162,6 +162,21 @@ export const publicStoreSchema = z.object({
   help_phone: z.string().nullable(),
 });
 
+/**
+ * Portada de la plataforma (Fase 25): las tiendas que aceptan pedidos sin cuenta. Solo lo que la propia tienda ya
+ * muestra en su página pública: nombre, enlace y cuántos productos tiene. Nada de la organización por dentro.
+ */
+export const publicStoreListItemSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  product_count: z.number().int(),
+});
+export const publicStoreListSchema = z.object({
+  stores: z.array(publicStoreListItemSchema),
+});
+export type PublicStoreListItem = z.infer<typeof publicStoreListItemSchema>;
+export type PublicStoreList = z.infer<typeof publicStoreListSchema>;
+
 export const publicProductSchema = z.object({
   sku: z.string(),
   name: z.string(),
