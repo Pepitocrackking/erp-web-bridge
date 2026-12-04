@@ -27,6 +27,7 @@ export {
   ClipboardList as OrdersIcon,
   LayoutDashboard as PanelIcon,
   LayoutGrid as CategoriesIcon,
+  CircleHelp as HelpIcon,
   Menu as MenuIcon,
   Package as ProductIcon,
   Store as StoreIcon,

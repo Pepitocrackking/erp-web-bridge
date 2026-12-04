@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { USERS, loginAndOpenCatalog, psql } from "./helpers";
+import { USERS, loginAndOpenCatalog, psql, searchProducts } from "./helpers";
 
 /**
  * Genera las capturas del README (docs/screenshots/*.png) con datos reales del seed.
@@ -27,8 +27,7 @@ const shot = (page: Page, name: string) =>
   page.screenshot({ path: path.join(OUT, `${name}.png`), animations: "disabled" });
 
 async function addToCart(page: Page, sku: string, name: string, quantity: number) {
-  await page.getByRole("searchbox", { name: "Buscar productos" }).fill(sku);
-  await page.getByRole("button", { name: "Buscar" }).click();
+  await searchProducts(page, sku);
   await expect(page.getByRole("article", { name })).toBeVisible();
   const input = page.getByLabel(`Cantidad de ${name}`);
   await expect(async () => {

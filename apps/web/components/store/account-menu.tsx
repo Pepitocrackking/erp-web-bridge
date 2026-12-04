@@ -1,13 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { ChevronDownIcon, UserIcon, cn } from "../ui";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  BellIcon,
+  ChevronDownIcon,
+  OrdersIcon,
+  PanelIcon,
+  RequestsIcon,
+  StoreIcon,
+  UserIcon,
+  cn,
+} from "../ui";
+
+/** Los iconos viajan por nombre: una página de servidor no puede pasar un componente a uno de cliente. */
+const ICONS = {
+  store: StoreIcon,
+  orders: OrdersIcon,
+  bell: BellIcon,
+  panel: PanelIcon,
+  requests: RequestsIcon,
+} as const;
+export type AccountIcon = keyof typeof ICONS;
 
 export interface AccountLink {
   label: string;
   href: string;
-  icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
+  icon?: AccountIcon;
 }
 
 /**
@@ -74,18 +93,21 @@ export function AccountMenu({
         >
           {links.length > 0 && (
             <ul className="flex flex-col gap-0.5">
-              {links.map(({ href, label: text, icon: Icon }) => (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    onClick={() => setOpen(false)}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-base text-ink hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-700"
-                  >
-                    {Icon && <Icon aria-hidden="true" className="size-5 text-brand-700" />}
-                    {text}
-                  </Link>
-                </li>
-              ))}
+              {links.map(({ href, label: text, icon }) => {
+                const Icon = icon ? ICONS[icon] : null;
+                return (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-base text-ink hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-700"
+                    >
+                      {Icon && <Icon aria-hidden="true" className="size-5 text-brand-700" />}
+                      {text}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           )}
           {children && (

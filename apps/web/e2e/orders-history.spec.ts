@@ -9,6 +9,8 @@ import {
   login,
   loginAndOpenCatalog,
   psql,
+  signOut,
+  openAccountMenu,
 } from "./helpers";
 
 // 17.7: «Mis pedidos» del comprador y selector de empresa para quien pertenece a varias.
@@ -47,6 +49,7 @@ test.describe("Mis pedidos", () => {
     page,
   }) => {
     await loginAndOpenCatalog(page, USERS.customer);
+    await openAccountMenu(page);
     await page.getByRole("link", { name: "Mis pedidos" }).click();
     await expect(page).toHaveURL(/\/pedidos$/);
     await expect(page.getByRole("heading", { name: "Mis pedidos" })).toBeVisible();
@@ -126,6 +129,7 @@ test.describe("Mis pedidos", () => {
   test("tras pedir desde el carrito se ofrece ir al historial", async ({ page }) => {
     await loginAndOpenCatalog(page, USERS.customer);
     await page.goto("/carrito");
+    await openAccountMenu(page);
     await expect(page.getByRole("link", { name: "Mis pedidos" })).toBeVisible();
   });
 });
@@ -163,7 +167,7 @@ test.describe("selector de empresa", () => {
     await expect(page.getByRole("link", { name: "Precios y listas" })).toHaveCount(0);
 
     // Al salir y volver a entrar se vuelve a la empresa más antigua.
-    await page.getByRole("button", { name: "Salir" }).click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/login$/);
     await loginAndOpenCatalog(page, USERS.admin);
     await expect(page.getByRole("heading", { name: "Distribuidora Demo" })).toBeVisible();

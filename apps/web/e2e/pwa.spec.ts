@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { USERS, loginAndOpenCatalog } from "./helpers";
+import { USERS, loginAndOpenCatalog, signOut, searchProducts } from "./helpers";
 
 /** Espera a que el service worker esté activo y controlando la página. */
 async function serviceWorkerReady(page: Page) {
@@ -81,8 +81,7 @@ test.describe("catálogo sin conexión", () => {
 
     // Visitas de documento (las que guarda el service worker): el catálogo y una búsqueda.
     await page.goto("/catalogo");
-    await page.getByRole("searchbox", { name: "Buscar productos" }).fill("P00001");
-    await page.getByRole("button", { name: "Buscar" }).click();
+    await searchProducts(page, "P00001");
     await expect(page.getByRole("article", { name: "Producto demo 1" })).toBeVisible();
     await expect(page.getByTestId("price-usd")).toHaveText("$ 4,23");
     // Dale un momento al service worker para terminar de guardar la última respuesta.
@@ -119,7 +118,7 @@ test.describe("catálogo sin conexión", () => {
     await expect(page.getByTestId("rate")).toBeVisible();
     await page.waitForTimeout(500);
 
-    await page.getByRole("button", { name: "Salir" }).click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/login$/);
 
     await context.setOffline(true);

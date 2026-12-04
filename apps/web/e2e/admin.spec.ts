@@ -9,6 +9,7 @@ import {
   SUPABASE_URL,
   USERS,
   loginAndOpenCatalog,
+  signOut,
 } from "./helpers";
 
 // Clave de agente del seed (organización demo-saint): la usa el agente Go real.
@@ -234,7 +235,7 @@ test.describe("panel de administración", () => {
     await expect(page.getByRole("button", { name: "Fijar tasa" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Solicitudes de acceso" })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Salir" }).click();
+    await signOut(page);
     await loginAndOpenCatalog(page, USERS.customer);
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/catalogo$/);

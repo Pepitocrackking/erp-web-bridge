@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
-import { ButtonLink } from "../../components/ui";
+import { ButtonLink, ChevronLeftIcon } from "../../components/ui";
 import { cartScope } from "../../lib/cart";
 import { fetchMembershipChoice } from "../../lib/catalog";
 import { createClient } from "../../lib/supabase/server";
 import { CartView } from "./cart-view";
-import { OrgSwitcher } from "../org-switcher";
-import { SignOutButton } from "../sign-out-button";
+import { BuyerHeader } from "../buyer-header";
 
 export const metadata = { title: "Carrito · ERP Web Bridge" };
 
@@ -21,28 +20,29 @@ export default async function CartPage() {
   if (membership.role !== "customer") redirect("/catalogo");
 
   return (
-    <main className="mx-auto max-w-4xl p-4 sm:p-8">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold">Tu carrito</h1>
-          <p className="text-sm text-slate-600">{membership.orgName}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <OrgSwitcher
-            memberships={memberships}
-            currentOrgId={membership.orgId}
-            returnTo="/carrito"
-          />
-          <ButtonLink href="/catalogo" size="sm">
-            Catálogo
+    <>
+      <BuyerHeader
+        userId={user.id}
+        membership={membership}
+        memberships={memberships}
+        returnTo="/carrito"
+        nameAs="p"
+      />
+      <main className="mx-auto max-w-4xl px-3 py-5 sm:px-8">
+        <div className="mb-5">
+          <ButtonLink
+            href="/catalogo"
+            size="sm"
+            icon={<ChevronLeftIcon className="size-4" />}
+            className="-ml-3"
+          >
+            Volver al catálogo
           </ButtonLink>
-          <ButtonLink href="/pedidos" size="sm">
-            Mis pedidos
-          </ButtonLink>
-          <SignOutButton />
+          <h1 className="mt-1 text-2xl font-bold">Tu carrito</h1>
+          <p className="text-sm text-ink-muted">{membership.orgName}</p>
         </div>
-      </header>
-      <CartView userId={cartScope(user.id, membership.orgId)} orgName={membership.orgName} />
-    </main>
+        <CartView userId={cartScope(user.id, membership.orgId)} orgName={membership.orgName} />
+      </main>
+    </>
   );
 }

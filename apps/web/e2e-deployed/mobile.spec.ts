@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { searchProducts } from "./search";
 
 const need = (k: string) => {
   const v = process.env[k];
@@ -30,8 +31,7 @@ test.describe("web desplegada, en un teléfono", () => {
     await expect(page).toHaveURL(/\/catalogo$/);
     await noHorizontalOverflow(page);
 
-    await page.getByRole("searchbox", { name: "Buscar productos" }).fill("SMOKE-001");
-    await page.getByRole("button", { name: "Buscar" }).click();
+    await searchProducts(page, "SMOKE-001");
     const name = "Producto de prueba (humo)";
     await expect(page.getByRole("article", { name })).toBeVisible();
     await page.screenshot({ path: "test-results-deployed/01-catalogo.png" });

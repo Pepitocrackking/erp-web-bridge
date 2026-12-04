@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, USERS, login, loginAndOpenCatalog } from "./helpers";
+import { PASSWORD, USERS, login, loginAndOpenCatalog, signOut, searchProducts } from "./helpers";
 
 // Cada ejecución crea usuarios nuevos (correo único): `pnpm db:reset` los limpia.
 const uniqueEmail = (tag: string) =>
@@ -21,7 +21,7 @@ async function askAccess(page: Page, empresa: string, taxId: string, name = "") 
 }
 
 async function logout(page: Page) {
-  await page.getByRole("button", { name: "Salir" }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/login$/);
 }
 
@@ -64,8 +64,7 @@ test.describe("registro y aprobación de compradores", () => {
     // Ya como comprador: ve el catálogo con el precio de su lista (Mayorista, -10 %).
     await login(page, email);
     await expect(page).toHaveURL(/\/catalogo$/);
-    await page.getByRole("searchbox", { name: "Buscar productos" }).fill("P00001");
-    await page.getByRole("button", { name: "Buscar" }).click();
+    await searchProducts(page, "P00001");
     const product = page.getByRole("article", { name: "Producto demo 1" });
     await expect(product.getByTestId("price-usd")).toHaveText("$ 4,23");
     // Un comprador no administra accesos.
@@ -98,8 +97,7 @@ test.describe("registro y aprobación de compradores", () => {
     await logout(page);
 
     await login(page, email);
-    await page.getByRole("searchbox", { name: "Buscar productos" }).fill("P00001");
-    await page.getByRole("button", { name: "Buscar" }).click();
+    await searchProducts(page, "P00001");
     const product = page.getByRole("article", { name: "Producto demo 1" });
     await expect(product.getByTestId("price-usd")).toHaveText("$ 3,85");
     await expect(product.getByTestId("price-bs")).toHaveText("Bs. 140,53");

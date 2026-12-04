@@ -27,7 +27,8 @@ describe("ProductCard", () => {
   it("muestra nombre, código, categoría y existencia", () => {
     render(<ProductCard item={item} />);
     expect(screen.getByRole("heading", { name: "Harina de maíz 1 kg" })).toBeInTheDocument();
-    expect(screen.getByText("P00001 · Alimentos")).toBeInTheDocument();
+    expect(screen.getByText("Código P00001")).toBeInTheDocument();
+    expect(screen.getByText("Alimentos")).toBeInTheDocument();
     expect(screen.getByText("Quedan 4")).toBeInTheDocument();
   });
 

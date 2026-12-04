@@ -7,9 +7,13 @@ import { cn } from "./cn";
  * el texto de la etiqueta dice lo mismo.
  */
 export const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
+  "inline-flex items-center gap-1 rounded-full font-medium whitespace-nowrap",
   {
     variants: {
+      size: {
+        sm: "px-2.5 py-0.5 text-xs",
+        md: "px-3 py-1 text-sm",
+      },
       tone: {
         neutral: "bg-slate-200 text-slate-800",
         success: "bg-brand-100 text-brand-900",
@@ -18,14 +22,14 @@ export const badgeVariants = cva(
         danger: "bg-danger-50 text-danger-800",
       },
     },
-    defaultVariants: { tone: "neutral" },
+    defaultVariants: { tone: "neutral", size: "sm" },
   },
 );
 
 export type BadgeProps = ComponentProps<"span"> & VariantProps<typeof badgeVariants>;
 
-export function Badge({ tone, className, ...rest }: BadgeProps) {
-  return <span className={cn(badgeVariants({ tone }), className)} {...rest} />;
+export function Badge({ tone, size, className, ...rest }: BadgeProps) {
+  return <span className={cn(badgeVariants({ tone, size }), className)} {...rest} />;
 }
 
 /** Bloque gris que pulsa mientras llega el contenido: es decorativo, quien lo usa anuncia la carga aparte. */

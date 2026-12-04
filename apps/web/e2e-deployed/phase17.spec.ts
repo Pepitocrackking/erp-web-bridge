@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { searchProducts } from "./search";
 
 // Fase 17 contra la web DESPLEGADA, en un teléfono emulado: login claro, precio en vivo, «Mis pedidos»,
 // avisos con estilo y cierre por inactividad. Credenciales: las de la organización de pruebas
@@ -41,8 +42,7 @@ test.describe("Fase 17 en la nube (teléfono)", () => {
     await login(page, need("BUYER_EMAIL"), need("BUYER_PASSWORD"));
     await expect(page).toHaveURL(/\/catalogo$/);
 
-    await page.getByRole("searchbox", { name: "Buscar productos" }).fill("SMOKE-001");
-    await page.getByRole("button", { name: "Buscar" }).click();
+    await searchProducts(page, "SMOKE-001");
     const name = "Producto de prueba (humo)";
     const card = page.getByRole("article", { name });
     await expect(card).toBeVisible();
@@ -124,8 +124,7 @@ test.describe("Fase 17 en la nube (teléfono)", () => {
       native.push(d.message());
       void d.dismiss();
     });
-    await page.getByRole("searchbox", { name: "Buscar productos" }).fill("SMOKE-001");
-    await page.getByRole("button", { name: "Buscar" }).click();
+    await searchProducts(page, "SMOKE-001");
     await page
       .getByRole("button", { name: "Agregar Producto de prueba (humo) al carrito" })
       .click();

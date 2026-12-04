@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { USERS, loginAndOpenCatalog, login } from "./helpers";
+import { USERS, loginAndOpenCatalog, login, signOut } from "./helpers";
 
 // 17.6: cierre de sesión por inactividad (5 min). El lado del cliente se prueba con el reloj
 // simulado de Playwright (arranca en la hora real, para que lo que escribe en la cookie sea
@@ -202,7 +202,7 @@ test.describe("cookie de actividad (servidor)", () => {
     context,
   }) => {
     await loginAndOpenCatalog(page, USERS.customer);
-    await page.getByRole("button", { name: "Salir" }).click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/login$/);
     expect(await activityCookie(context)).toBeUndefined();
 

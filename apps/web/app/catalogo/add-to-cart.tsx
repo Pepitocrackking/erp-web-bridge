@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { formatBs, formatUsd, type ProductPricing } from "@erp-web-bridge/shared-types";
-import { AddIcon, Button, notify } from "../../components/ui";
+import { QuantityStepper } from "../../components/store";
+import { CartIcon, Button, notify } from "../../components/ui";
 import { liveQuote, parseQuantityInput } from "../../lib/live-price";
 import { useCart } from "../../lib/use-cart";
 
@@ -40,22 +41,13 @@ export function AddToCart({
       }}
     >
       <div className="flex items-center gap-2">
-        <input
-          type="number"
-          min={1}
-          step={1}
-          value={quantity}
-          onChange={(e) => setQuantity(e.target.value)}
-          aria-label={`Cantidad de ${name}`}
-          disabled={disabled}
-          className="w-20 rounded border border-slate-300 px-2 py-1.5 text-sm"
-        />
+        <QuantityStepper value={quantity} onChange={setQuantity} name={name} disabled={disabled} />
         <Button
           type="submit"
-          size="sm"
           disabled={disabled || !valid}
           aria-label={`Agregar ${name} al carrito`}
-          icon={<AddIcon className="size-4" />}
+          icon={<CartIcon className="size-4" />}
+          className="h-9 min-w-0 flex-1 rounded-lg px-3 py-0 text-sm"
         >
           Agregar
         </Button>
@@ -76,7 +68,7 @@ export function AddToCart({
               (<span data-testid="live-total-bs">{formatBs(quote.lineBs)}</span>)
             </p>
             {quote.appliedNote && (
-              <p className="text-emerald-800" data-testid="live-applied">
+              <p className="text-brand-800" data-testid="live-applied">
                 {quote.appliedNote}
               </p>
             )}

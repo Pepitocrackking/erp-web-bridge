@@ -12,32 +12,41 @@ export function StoreHeader({
   menu,
   search,
   actions,
+  nameAs = "h1",
 }: {
   name: string;
   /** A dónde lleva el nombre de la tienda. */
   home: string;
   menu?: ReactNode;
-  search: ReactNode;
+  /** Sin buscador (carrito, pedidos): la fila queda con el nombre y las acciones. */
+  search?: ReactNode;
   actions: ReactNode;
+  /** `p` cuando la pantalla tiene su propio título principal (por ejemplo «Tu carrito»). */
+  nameAs?: "h1" | "p";
 }) {
+  const Name = nameAs;
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-(--shadow-header) backdrop-blur supports-[backdrop-filter]:bg-white/85">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-8">
         <div className="order-1 flex min-w-0 items-center gap-1 sm:gap-2">
           {menu}
-          <h1 className="min-w-0 text-lg leading-tight font-bold sm:text-xl">
+          <Name className="min-w-0 text-lg leading-tight font-bold sm:text-xl">
             <Link
               href={home}
               className="block max-w-[11rem] truncate text-brand-900 hover:underline sm:max-w-[16rem]"
             >
               {name}
             </Link>
-          </h1>
+          </Name>
         </div>
-        <div className="order-3 w-full sm:order-2 sm:w-auto sm:min-w-0 sm:flex-1">
-          <div className="sm:mx-auto sm:max-w-xl">{search}</div>
-        </div>
-        <div className="order-2 ml-auto flex shrink-0 items-center gap-2 sm:order-3 sm:ml-0">
+        {search && (
+          <div className="order-3 w-full sm:order-2 sm:w-auto sm:min-w-0 sm:flex-1">
+            <div className="sm:mx-auto sm:max-w-xl">{search}</div>
+          </div>
+        )}
+        <div
+          className={`order-2 ml-auto flex shrink-0 items-center gap-2 sm:order-3 ${search ? "sm:ml-0" : ""}`}
+        >
           {actions}
         </div>
       </div>

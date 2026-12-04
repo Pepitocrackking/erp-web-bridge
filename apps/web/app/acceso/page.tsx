@@ -50,7 +50,10 @@ export default async function AccessPage({
           <h2 className="font-semibold">Tus solicitudes</h2>
           <ul className="flex flex-col gap-2">
             {requests.map((r) => (
-              <li key={r.id} className="rounded border border-slate-200 p-3 text-sm">
+              <li
+                key={r.id}
+                className="rounded-xl bg-white p-3 text-sm shadow-(--shadow-card) ring-1 ring-slate-200"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium">{r.orgName}</span>
                   <span
