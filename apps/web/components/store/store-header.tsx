@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { StoreIcon } from "../ui";
 
 /**
  * Cabecera fija de la tienda. Escritorio: hamburguesa + nombre a la izquierda, buscador ancho al centro, carrito y
@@ -31,11 +32,14 @@ export function StoreHeader({
         <div className="order-1 flex min-w-0 items-center gap-1 sm:gap-2">
           {menu}
           <Name className="min-w-0 text-lg leading-tight font-bold sm:text-xl">
-            <Link
-              href={home}
-              className="block max-w-[11rem] truncate text-brand-900 hover:underline sm:max-w-[16rem]"
-            >
-              {name}
+            <Link href={home} className="flex items-center gap-2 text-brand-900 hover:underline">
+              <span
+                aria-hidden="true"
+                className="hidden size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand-600 to-brand-800 text-white sm:inline-flex"
+              >
+                <StoreIcon className="size-4" />
+              </span>
+              <span className="block max-w-[9rem] truncate sm:max-w-[14rem]">{name}</span>
             </Link>
           </Name>
         </div>

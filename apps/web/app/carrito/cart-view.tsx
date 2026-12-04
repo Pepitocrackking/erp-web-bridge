@@ -139,7 +139,7 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
       <div className="overflow-hidden rounded-2xl bg-white p-3 shadow-(--shadow-card) ring-1 ring-slate-200 sm:p-5">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Productos del carrito</caption>
-          <thead>
+          <thead className="max-sm:sr-only">
             <tr className="border-b border-slate-300 text-xs tracking-wide text-ink-muted uppercase">
               <th scope="col" className="py-2">
                 Producto
@@ -158,17 +158,18 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
             {(quote?.lines ?? []).map((line) => (
               <tr
                 key={line.sku}
-                className="border-b border-slate-200 align-top"
+                className="border-b border-slate-200 align-top max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-2 max-sm:py-3"
                 data-testid={`line-${line.sku}`}
               >
-                <td className="py-3">
+                <td className="py-3 max-sm:col-span-2 max-sm:py-0">
                   <p className="font-medium">{line.name}</p>
                   <p className="text-xs text-slate-500">{line.sku}</p>
                   {line.stockWarning && (
                     <p className="text-xs text-amber-700">{line.stockWarning}</p>
                   )}
                 </td>
-                <td>
+                <td className="max-sm:text-sm">
+                  <span className="text-xs text-ink-muted sm:hidden">Precio: </span>
                   {formatUsd(line.unitUsd)}
                   <br />
                   <span className="text-xs text-slate-600">{formatBs(line.unitBs)}</span>
@@ -208,12 +209,14 @@ export function CartView({ userId, orgName }: { userId: string; orgName: string 
                     className="w-20 rounded-lg border border-slate-300 px-2 py-1.5"
                   />
                 </td>
-                <td className="text-right">
-                  <span data-testid={`line-usd-${line.sku}`}>{formatUsd(line.lineUsd)}</span>
+                <td className="text-right max-sm:self-end">
+                  <span data-testid={`line-usd-${line.sku}`} className="font-semibold">
+                    {formatUsd(line.lineUsd)}
+                  </span>
                   <br />
                   <span className="text-xs text-slate-600">{formatBs(line.lineBs)}</span>
                 </td>
-                <td className="pl-2 text-right">
+                <td className="pl-2 text-right max-sm:col-span-2 max-sm:pl-0">
                   <Button
                     variant="ghostDanger"
                     size="sm"

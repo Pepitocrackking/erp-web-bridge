@@ -116,7 +116,7 @@ export default async function PublicStorePage({ params, searchParams }: Props) {
       <main className="mx-auto max-w-6xl px-3 py-5 sm:px-8">
         <section
           aria-label="Cómo funciona"
-          className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-gradient-to-r from-brand-800 to-brand-600 px-5 py-4 text-white shadow-(--shadow-card)"
+          className="mb-5 flex flex-col items-start gap-x-4 gap-y-3 rounded-2xl sm:flex-row sm:items-center bg-gradient-to-r from-brand-800 to-brand-600 px-5 py-4 text-white shadow-(--shadow-card)"
         >
           <p className="min-w-0 flex-1 text-base font-medium">
             Arma tu pedido y pásalo a retirar: pagas en la tienda.
