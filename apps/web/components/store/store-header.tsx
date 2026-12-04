@@ -39,7 +39,7 @@ export function StoreHeader({
               >
                 <StoreIcon className="size-4" />
               </span>
-              <span className="block max-w-[9rem] truncate sm:max-w-[14rem]">{name}</span>
+              <span className="block max-w-[7rem] truncate sm:max-w-[14rem]">{name}</span>
             </Link>
           </Name>
         </div>

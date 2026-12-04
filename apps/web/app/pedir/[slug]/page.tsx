@@ -1,5 +1,6 @@
 import { formatBs, formatUsd } from "@erp-web-bridge/shared-types";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   CartButton,
@@ -7,12 +8,13 @@ import {
   EmptyState,
   FilterChip,
   LiveSearch,
+  LoginLink,
   Pagination,
   ProductImage,
   StockBadge,
   StoreHeader,
 } from "../../../components/store";
-import { ButtonLink, HelpIcon } from "../../../components/ui";
+import { ButtonLink, ChevronLeftIcon, HelpIcon } from "../../../components/ui";
 import { stockLabel } from "../../../lib/catalog";
 import {
   helpLink,
@@ -110,10 +112,19 @@ export default async function PublicStorePage({ params, searchParams }: Props) {
               label="Mi pedido"
               testId="cart-link"
             />
+            <LoginLink />
           </>
         }
       />
       <main className="mx-auto max-w-6xl px-3 py-5 sm:px-8">
+        <Link
+          href="/"
+          className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-brand-800 hover:underline"
+          data-testid="all-stores"
+        >
+          <ChevronLeftIcon aria-hidden="true" className="size-4" />
+          Todas las tiendas
+        </Link>
         <section
           aria-label="Cómo funciona"
           className="mb-5 flex flex-col items-start gap-x-4 gap-y-3 rounded-2xl sm:flex-row sm:items-center bg-gradient-to-r from-brand-800 to-brand-600 px-5 py-4 text-white shadow-(--shadow-card)"

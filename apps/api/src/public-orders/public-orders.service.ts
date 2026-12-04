@@ -9,6 +9,7 @@ import {
   type PublicOrderParsed,
   type PublicOrderResult,
   type PublicQuote,
+  type PublicStoreList,
   sumUsd,
 } from "@erp-web-bridge/shared-types";
 import { DatabaseService } from "../database/database.module";
@@ -16,6 +17,9 @@ import { OrdersService } from "../orders/orders.service";
 import { PricingService } from "../pricing/pricing.service";
 import { PublicOrderLimiter } from "./public-order-limiter";
 import { FOLD, likePattern, searchWords } from "../whatsapp-bot/conversation/pg-catalog";
+
+/** Tope de tiendas en la portada: si algún día hay más, se pagina (hoy basta con esto). */
+export const PUBLIC_STORES_LIMIT = 100;
 
 /** Una tienda que acepta pedidos públicos, con lo que hace falta para atenderlos. */
 interface PublicStore {
@@ -88,6 +92,26 @@ export class PublicOrdersService {
       priceListId: r.price_list_id,
       helpPhone: r.help_phone,
     };
+  }
+
+  /** Tiendas con pedidos públicos activos (las mismas que responden en `catalog`), por nombre. */
+  async stores(): Promise<PublicStoreList> {
+    const { rows } = await this.db.pool.query<{
+      slug: string;
+      name: string;
+      product_count: number;
+    }>(
+      `SELECT o.slug, o.name,
+              (SELECT count(*)::int FROM public.products p WHERE p.org_id = o.id AND p.is_active) AS product_count
+         FROM public.organizations o
+         JOIN public.public_order_settings s ON s.org_id = o.id
+         JOIN public.b2b_customers c ON c.org_id = o.id AND c.id = s.customer_id
+        WHERE o.is_active AND s.enabled AND c.is_active
+        ORDER BY lower(o.name), o.slug
+        LIMIT $1`,
+      [PUBLIC_STORES_LIMIT],
+    );
+    return { stores: rows };
   }
 
   async catalog(slug: string, q: PublicCatalogQuery): Promise<PublicCatalog> {

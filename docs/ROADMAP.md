@@ -458,6 +458,26 @@ Decisiones (autorización total del 2026-12-04, ya resueltas, no volver a pregun
 - [x] Lighthouse: accesibilidad ≥ 90 y PWA 100 en las pantallas rediseñadas; sin errores de consola ni de CSP.
 - [x] Suites completas en verde (web unitarias y E2E, API, scripts, RLS) y el CI del PR.
 
+## Fase 25: Portada con las tiendas
+Rama: `phase-25/stores-landing`
+
+Contexto (2026-12-04): hoy `/` es una página de relleno y el cliente natural no tiene por dónde empezar: o conoce el enlace `/pedir/<tienda>` o cae en el login. Esta fase convierte `/` en la **portada de la plataforma**: la lista de tiendas que aceptan pedidos sin cuenta, para que el cliente natural elija una y compre sin ver nunca el login, y el mayorista tenga su «Iniciar sesión» arriba a la derecha.
+
+Decisiones (autorización total del 2026-12-04, ya resueltas, no volver a preguntar): (1) la portada lista **solo las tiendas con pedidos públicos activos** (las mismas que ya responden en `/pedir/<slug>`); cada tarjeta muestra el nombre, la cantidad de productos y lleva a `/pedir/<slug>`; (2) endpoint público nuevo `GET /v1/public/stores` (sin JWT, con límite por IP, solo `slug`, `name` y `product_count`, nada más); (3) mismo estilo verde de la tienda, con movimiento al pasar el ratón (la tarjeta se eleva, el icono crece, la flecha se desplaza; todo se apaga con «reducir movimiento»); (4) **«Iniciar sesión» arriba a la derecha** en la portada y en la tienda pública (`/pedir/<slug>`), que lleva al login que ya existe; con sesión iniciada el botón de la portada pasa a ser «Mi catálogo» (desde ahí, el menú de cuenta ya trae el Panel y el cambio de empresa, como hoy); (5) buscador de tiendas en vivo (sin Enter) cuando hay más de 6; (6) sin logos ni datos nuevos en la base: el icono de cada tienda es su inicial sobre un degradado verde que sale de su `slug` (siempre el mismo); (7) sin fuentes externas; accesibilidad ≥ 90 y PWA 100; (8) el login y el flujo del mayorista no cambian.
+
+- [x] **25.1** **API.** `GET /v1/public/stores`: tiendas activas con pedidos públicos habilitados y cliente genérico activo, con `product_count` (productos activos), orden por nombre, tope razonable (100). Esquema en `shared-types`, límite por IP, documentado en OpenAPI. Pruebas de integración (solo salen las habilitadas, no sale nada sensible, orden, tienda apagada o inactiva no aparece).
+- [x] **25.2** **Portada.** `/` con cabecera (marca y «Iniciar sesión»), banner verde, tarjetas de tienda con movimiento, buscador en vivo, estado vacío y pie. Pruebas unitarias.
+- [x] **25.3** **«Iniciar sesión» en la tienda pública** y el estado con sesión (Mi catálogo / Panel) en la portada. Pruebas.
+- [x] **25.4** **Pruebas y evidencia.** E2E (portada lista las tiendas, clic lleva a la tienda, sin login para el cliente natural, «Iniciar sesión» lleva al login, tienda apagada no aparece, teclado, 360 px), Lighthouse y capturas en `docs/evidence/phase-25/`. API y web desplegadas en la nube de pruebas.
+
+### Gate 25
+- [x] `/` muestra las tiendas con pedidos públicos activos y solo esas; un clic lleva a `/pedir/<slug>` sin pedir cuenta.
+- [x] «Iniciar sesión» está arriba a la derecha en la portada y en `/pedir/<slug>` y lleva al login; con sesión muestra «Mi catálogo».
+- [x] Las tarjetas se mueven al pasar el ratón y respetan «reducir movimiento».
+- [x] `GET /v1/public/stores` no filtra nada fuera de `slug`, `name` y `product_count`, y está limitado por IP.
+- [x] Sin desbordes a 360 px; Lighthouse accesibilidad ≥ 90 y PWA 100 en `/`; sin errores de consola ni CSP.
+- [x] Suites completas en verde y el CI del PR.
+
 ## Backlog posterior
 - **Rendimiento de `/pedir/<tienda>` tras el rediseño** (hallazgo de la Fase 24, ver `docs/evidence/phase-24.md`): bajó de 90–95 a ~66–80 en Lighthouse por la hidratación de más componentes de cliente (cabecera y selector de cantidad de cada tarjeta). Hidratar bajo demanda o aligerar; recuperar ≥ 90.
 - **«Repetir último pedido» en el bot de WhatsApp** (antes 21.3): botón en el menú que arma el carrito con las líneas del último pedido del cliente (solo SKU y cantidades; precio y crédito los decide la API) y lo lleva al resumen para confirmar. Pruebas del motor, E2E con el simulador y mención en `docs/whatsapp-bot.md`. Hacerla cuando Meta libere la cuenta.

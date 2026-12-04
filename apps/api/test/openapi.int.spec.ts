@@ -78,6 +78,7 @@ describe("documentación OpenAPI", () => {
       [
         "GET /health",
         "GET /v1/public/orgs/{slug}/catalog",
+        "GET /v1/public/stores",
         "POST /v1/public/orgs/{slug}/orders",
         "POST /v1/public/orgs/{slug}/quote",
         "GET /v1/orgs/{orgId}/staff-orders/customers",
@@ -171,8 +172,9 @@ describe("documentación OpenAPI", () => {
         expect({ where, tags: op.tags?.length }).toEqual({ where, tags: 1 });
         expect({ where, summary: Boolean(op.summary) }).toEqual({ where, summary: true });
         if (path.startsWith("/v1/public/")) {
-          // Sin credenciales no hay 401, pero sí límite por IP.
-          expect(Object.keys(op.responses)).toEqual(expect.arrayContaining(["404", "429"]));
+          // Sin credenciales no hay 401, pero sí límite por IP; las de una tienda (`{slug}`) además dan 404.
+          const expected = path.includes("{slug}") ? ["404", "429"] : ["429"];
+          expect(Object.keys(op.responses)).toEqual(expect.arrayContaining(expected));
         } else if (path !== "/health") {
           expect(Object.keys(op.responses)).toEqual(expect.arrayContaining(["401", "429"]));
         }

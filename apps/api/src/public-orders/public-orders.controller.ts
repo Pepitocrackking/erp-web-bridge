@@ -17,12 +17,14 @@ import {
   publicOrderResultSchema,
   publicQuoteInputSchema,
   publicQuoteSchema,
+  publicStoreListSchema,
   type PublicCatalog,
   type PublicCatalogQuery,
   type PublicOrderParsed,
   type PublicOrderResult,
   type PublicQuote,
   type PublicQuoteInput,
+  type PublicStoreList,
 } from "@erp-web-bridge/shared-types";
 import { ApiEndpoint } from "../common/openapi";
 import { RateLimit } from "../common/rate-limit";
@@ -123,5 +125,29 @@ export class PublicOrdersController {
       }
       throw err;
     }
+  }
+}
+
+/**
+ * Portada de la plataforma (Fase 25): qué tiendas aceptan pedidos sin cuenta. Sin JWT ni clave; solo nombre, enlace y
+ * cantidad de productos de las tiendas que ya tienen pública su página de pedidos.
+ */
+@Controller("v1/public/stores")
+export class PublicStoresController {
+  constructor(private readonly service: PublicOrdersService) {}
+
+  @Get()
+  @ApiEndpoint({
+    tag: "public",
+    summary: "Tiendas con pedidos sin cuenta",
+    description:
+      "Sin autenticación. Las tiendas activas que aceptan pedidos públicos, por nombre, con su `slug` (la página es " +
+      "`/pedir/<slug>`), su nombre y cuántos productos activos tienen. Nada más de la tienda ni de sus clientes.",
+    auth: "none",
+    response: { status: 200, description: "Lista de tiendas", schema: publicStoreListSchema },
+    errors: [429],
+  })
+  list(): Promise<PublicStoreList> {
+    return this.service.stores();
   }
 }

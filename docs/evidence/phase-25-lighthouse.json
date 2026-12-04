@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-04T20:17:42.621Z",
+  "results": [
+    {
+      "path": "/",
+      "user": null,
+      "name": "/",
+      "finalUrl": "http://localhost:3100/",
+      "a11y": 1,
+      "pwa": 1,
+      "extra": {},
+      "failed": []
+    }
+  ]
+}

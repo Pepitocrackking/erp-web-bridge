@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CartButton, StoreHeader } from "../../../../components/store";
+import { CartButton, LoginLink, StoreHeader } from "../../../../components/store";
 import { helpLink, parsePublicParams, publicCartScope } from "../../../../lib/public-order";
 import { fetchPublicCatalog } from "../../../../lib/public-store";
 import { PublicCheckout } from "./checkout";
@@ -24,11 +24,14 @@ export default async function PublicOrderPage({ params }: Props) {
         home={`/pedir/${slug}`}
         nameAs="p"
         actions={
-          <CartButton
-            scope={publicCartScope(slug)}
-            href={`/pedir/${slug}/pedido`}
-            label="Mi pedido"
-          />
+          <>
+            <CartButton
+              scope={publicCartScope(slug)}
+              href={`/pedir/${slug}/pedido`}
+              label="Mi pedido"
+            />
+            <LoginLink />
+          </>
         }
       />
       <main className="mx-auto max-w-3xl px-3 py-5 sm:px-8">

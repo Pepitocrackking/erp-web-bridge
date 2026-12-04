@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-04T20:17:59.450Z",
+  "results": [
+    {
+      "path": "/",
+      "user": null,
+      "name": "/",
+      "finalUrl": "http://localhost:3100/",
+      "a11y": 1,
+      "pwa": null,
+      "extra": {
+        "performance": 0.84,
+        "best-practices": 1
+      },
+      "failed": [
+        {
+          "id": "largest-contentful-paint",
+          "title": "Largest Contentful Paint",
+          "score": 0.7,
+          "items": []
+        },
+        {
+          "id": "speed-index",
+          "title": "Speed Index",
+          "score": 0.99,
+          "items": []
+        },
+        {
+          "id": "total-blocking-time",
+          "title": "Total Blocking Time",
+          "score": 0.72,
+          "items": []
+        },
+        {
+          "id": "max-potential-fid",
+          "title": "Max Potential First Input Delay",
+          "score": 0.82,
+          "items": []
+        },
+        {
+          "id": "interactive",
+          "title": "Time to Interactive",
+          "score": 0.93,
+          "items": []
+        },
+        {
+          "id": "unused-javascript",
+          "title": "Reduce unused JavaScript",
+          "score": 0,
+          "items": [
+            "",
+            ""
+          ]
+        },
+        {
+          "id": "bf-cache",
+          "title": "Page prevented back/forward cache restoration",
+          "score": 0,
+          "items": [
+            "",
+            ""
+          ]
+        }
+      ]
+    }
+  ]
+}
