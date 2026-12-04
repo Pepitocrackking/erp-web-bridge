@@ -1,5 +1,7 @@
 export { Alert } from "./alert";
 export type { AlertProps, AlertTone } from "./alert";
+export { Badge, badgeVariants, Skeleton } from "./badge";
+export type { BadgeProps } from "./badge";
 export { Button, ButtonLink, buttonVariants } from "./button";
 export type { ButtonLinkProps, ButtonProps } from "./button";
 export { cn } from "./cn";

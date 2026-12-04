@@ -23,4 +23,42 @@
   --color-ink: var(--color-slate-900);
   --color-ink-muted: var(--color-slate-600);
   --color-line: var(--color-slate-300);
+
+  /* Fase 24: acento cálido solo para llamar la atención (contador del carrito, ofertas). 700 cumple AA con texto blanco. */
+  --color-accent-50: var(--color-orange-50);
+  --color-accent-100: var(--color-orange-100);
+  --color-accent-600: var(--color-orange-600);
+  --color-accent-700: var(--color-orange-700);
+  /* Fondo de la aplicación y de las superficies elevadas. */
+  --color-canvas: var(--color-slate-50);
+  --color-surface: #ffffff;
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.06), 0 1px 3px 0 rgb(15 23 42 / 0.08);
+  --shadow-card-hover: 0 4px 6px -1px rgb(15 23 42 / 0.1), 0 10px 20px -5px rgb(15 23 42 / 0.12);
+  --shadow-header: 0 1px 0 0 rgb(15 23 42 / 0.06), 0 4px 12px -4px rgb(15 23 42 / 0.1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Quien prefiere menos movimiento no ve deslizamientos ni destellos. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }

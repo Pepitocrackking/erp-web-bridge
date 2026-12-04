@@ -17,6 +17,8 @@ dominio, **no** los colores crudos de Tailwind:
 | `danger-50`, `danger-600` … `-800`    | Acciones destructivas y errores                    |
 | `warn-50`, `warn-900`                 | Avisos                                             |
 | `ink`, `ink-muted`, `line`            | Texto, texto atenuado y bordes                     |
+| `accent-50` … `accent-700`            | Acento cálido: solo para llamar la atención (contador del carrito) |
+| `canvas`, `surface`                   | Fondo de la aplicación y de las tarjetas           |
 
 Cambiar la identidad visual es cambiar esas líneas: `bg-brand-700` pasa a otro color en toda la
 app. Usa `bg-brand-700`, `text-danger-700`, etc.; evita `bg-emerald-*` o `text-red-*` en código
@@ -46,6 +48,17 @@ nuevo.
   formulario que debe enviarlo lleva `type="submit"` explícito.
 - `ButtonLink` es un `next/link` con el mismo aspecto, para navegar; `buttonVariants(...)`
   devuelve las clases si hay que darle el estilo a otro elemento.
+
+## Badge y Skeleton
+
+```tsx
+<Badge tone="success">Disponible</Badge>   // neutral (por defecto), success, warning, info, danger
+<Skeleton className="h-4 w-24" />          // bloque que pulsa mientras llega el contenido (decorativo)
+```
+
+El color nunca es lo único que informa: el texto de la etiqueta dice lo mismo. Con
+`prefers-reduced-motion` las animaciones se reducen a nada (regla global en `globals.css`).
+La tipografía es la pila del sistema (`--font-sans`): no se descargan fuentes.
 
 ## Iconos
 

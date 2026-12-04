@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { Button, ButtonLink, CartIcon, buttonVariants } from "../components/ui";
+import { Badge, Button, ButtonLink, CartIcon, Skeleton, buttonVariants } from "../components/ui";
 
 describe("Button", () => {
   it("por defecto es de tipo button (no envía formularios por accidente)", () => {
@@ -85,5 +85,35 @@ describe("ButtonLink", () => {
 describe("buttonVariants", () => {
   it("se puede usar sobre otros elementos (p. ej. un summary)", () => {
     expect(buttonVariants({ variant: "danger", size: "sm" })).toContain("bg-danger-700");
+  });
+});
+
+describe("Badge", () => {
+  it("aplica el tono y deja el texto como contenido", () => {
+    render(<Badge tone="success">Disponible</Badge>);
+    expect(screen.getByText("Disponible")).toHaveClass("bg-brand-100", "rounded-full");
+  });
+
+  it("sin tono es neutro", () => {
+    render(<Badge>Agotado</Badge>);
+    expect(screen.getByText("Agotado")).toHaveClass("bg-slate-200");
+  });
+
+  it.each([
+    ["warning", "bg-warn-50"],
+    ["info", "bg-info-50"],
+    ["danger", "bg-danger-50"],
+  ] as const)("el tono %s tiene su fondo", (tone, cls) => {
+    render(<Badge tone={tone}>x</Badge>);
+    expect(screen.getByText("x")).toHaveClass(cls);
+  });
+});
+
+describe("Skeleton", () => {
+  it("es decorativo: no lo lee un lector de pantalla", () => {
+    const { container } = render(<Skeleton className="h-4 w-20" />);
+    const el = container.firstElementChild!;
+    expect(el).toHaveAttribute("aria-hidden", "true");
+    expect(el).toHaveClass("animate-pulse", "h-4", "w-20");
   });
 });
