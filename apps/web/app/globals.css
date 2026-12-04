@@ -62,3 +62,32 @@
     }
   }
 }
+
+/* Panel lateral de categorías (components/store/category-drawer.tsx): entra desde la izquierda. */
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes drawer-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+dialog.store-drawer[open] {
+  animation: drawer-in 180ms ease-out;
+}
+dialog.store-drawer[open]::backdrop {
+  animation: drawer-fade 180ms ease-out;
+}
+/* El buscador pone su propio botón de limpiar: se oculta el nativo de Chrome y Safari. */
+input.store-search::-webkit-search-cancel-button {
+  appearance: none;
+  display: none;
+}
