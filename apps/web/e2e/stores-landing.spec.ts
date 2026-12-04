@@ -82,6 +82,8 @@ test.describe.serial("Fase 25: portada con las tiendas", () => {
     await button.click();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByLabel("Correo")).toBeVisible();
+    // Quien aún no tiene cuenta la crea desde el propio login.
+    await expect(page.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
   });
 
   test("un clic en una tienda lleva a sus productos, sin pedir cuenta, y se puede volver", async ({
@@ -121,6 +123,34 @@ test.describe.serial("Fase 25: portada con las tiendas", () => {
     await box.fill("");
     await expect(page.getByTestId("store-card").first()).toBeVisible();
     expect(await page.getByTestId("store-card").count()).toBeGreaterThanOrEqual(NAMES.length);
+  });
+
+  test("los trazos verdes de la tarjeta se ven sin pasar el ratón y la portada ya no repite el login abajo", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const card = page.getByTestId("store-card").filter({ hasText: "Bodega Portada" });
+    await expect(card).toBeVisible();
+    await page.mouse.move(0, 0); // el ratón fuera de toda tarjeta
+    await page.waitForTimeout(900);
+    const accent = card.getByTestId("store-card-accent");
+    const box = (await accent.boundingBox())!;
+    const cardBox = (await card.boundingBox())!;
+    expect(box.height, "franja de arriba visible").toBeGreaterThanOrEqual(4);
+    expect(box.width).toBeGreaterThanOrEqual(cardBox.width - 2);
+    const style = await card.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { ring: s.boxShadow };
+    });
+    expect(style.ring, "borde verde en reposo").not.toBe("none");
+    const arrow = card.getByTestId("store-card-arrow");
+    expect(await arrow.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
+      "rgba(0, 0, 0, 0)",
+    );
+    // El «¿Eres cliente mayorista?» de abajo se quitó: «Iniciar sesión» solo está arriba.
+    await expect(page.getByText("¿Eres cliente mayorista?")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Iniciar sesión" })).toHaveCount(1);
+    await expect(page.getByRole("link", { name: "Crear cuenta" })).toHaveCount(0);
   });
 
   test("las tarjetas se mueven al pasar el ratón", async ({ page }) => {

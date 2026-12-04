@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-04T20:17:59.450Z",
+  "date": "2026-12-04T20:51:24.864Z",
   "results": [
     {
       "path": "/",
@@ -9,14 +9,14 @@
       "a11y": 1,
       "pwa": null,
       "extra": {
-        "performance": 0.84,
+        "performance": 0.8,
         "best-practices": 1
       },
       "failed": [
         {
           "id": "largest-contentful-paint",
           "title": "Largest Contentful Paint",
-          "score": 0.7,
+          "score": 0.69,
           "items": []
         },
         {
@@ -28,13 +28,13 @@
         {
           "id": "total-blocking-time",
           "title": "Total Blocking Time",
-          "score": 0.72,
+          "score": 0.58,
           "items": []
         },
         {
           "id": "max-potential-fid",
           "title": "Max Potential First Input Delay",
-          "score": 0.82,
+          "score": 0.37,
           "items": []
         },
         {
