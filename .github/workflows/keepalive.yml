@@ -1,0 +1,42 @@
+name: Mantener activa la base de pruebas
+
+# Supabase Free pausa el proyecto tras una semana sin actividad. Una consulta cada 3 días lo evita (gratis).
+# Si el proyecto ya estaba pausado, el job falla y GitHub avisa por correo: hay que reactivarlo en el panel de
+# Supabase («Restore project»). Ver docs/deploy-vercel.md.
+#
+# Secretos del repositorio (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL       https://<ref>.supabase.co
+#   SUPABASE_ANON_KEY  la clave pública (anon), la misma NEXT_PUBLIC_SUPABASE_ANON_KEY de la web
+
+on:
+  schedule:
+    - cron: "17 9 */3 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    name: Consulta a la base
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consultar la API REST (llega hasta Postgres)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Faltan los secretos SUPABASE_URL y SUPABASE_ANON_KEY del repositorio."
+            exit 1
+          fi
+          # Con la clave anon y RLS la respuesta es una lista (normalmente vacía): lo que importa es que la consulta
+          # llegó a la base y contestó 200.
+          status=$(curl -sS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null -w "%{http_code}" \
+            "$SUPABASE_URL/rest/v1/organizations?select=id&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+          echo "Respuesta de la base: HTTP $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::La base no contestó 200 (HTTP $status). Si el proyecto está pausado, reactívalo en el panel de Supabase."
+            exit 1
+          fi
