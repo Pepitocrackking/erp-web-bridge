@@ -25,7 +25,8 @@ jobs:
         run: |
           # `/v1/public/stores` no pide credenciales y ejecuta una consulta real a Postgres: 200 con `stores` es una base viva.
           body=$(mktemp)
-          status=$(curl -sS --retry 3 --retry-delay 10 --max-time 40 -o "$body" -w "%{http_code}"             "https://erp-web-bridge-api.vercel.app/v1/public/stores")
+          status=$(curl -sS --retry 3 --retry-delay 10 --max-time 40 -o "$body" -w "%{http_code}" \
+            "https://erp-web-bridge-api.vercel.app/v1/public/stores")
           echo "API pública: HTTP $status"
           if [ "$status" != "200" ] || ! grep -q '"stores"' "$body"; then
             echo "::error::La API no consultó la base (HTTP $status). Si Supabase está pausado, reactívalo en su panel («Restore project»)."
@@ -44,7 +45,9 @@ jobs:
           # Con la clave anon la tabla está cerrada a propósito (RLS): Postgres contesta «permiso denegado» (código 42501).
           # Esa respuesta prueba que la consulta llegó a la base; un proyecto pausado no contesta así.
           body=$(mktemp)
-          status=$(curl -sS --retry 3 --retry-delay 10 --max-time 30 -o "$body" -w "%{http_code}"             "$SUPABASE_URL/rest/v1/organizations?select=id&limit=1"             -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+          status=$(curl -sS --retry 3 --retry-delay 10 --max-time 30 -o "$body" -w "%{http_code}" \
+            "$SUPABASE_URL/rest/v1/organizations?select=id&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY")
           echo "API REST de Supabase: HTTP $status"
           if [ "$status" = "200" ] || grep -q '"code":"42501"' "$body"; then
             exit 0
