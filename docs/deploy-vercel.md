@@ -84,7 +84,7 @@ Necesitas una cuenta de Vercel, un proyecto de Supabase con las migraciones apli
 ## Límites del plan gratis y qué falta para vender
 
 - **Vercel Hobby es solo para uso personal y no comercial.** Para un cliente que paga hace falta el plan **Pro** (por equipo). Con funciones de Fluid compute, el Hobby permite hasta 300 s por petición; la API usa 30 s como máximo (`maxDuration`).
-- **Supabase Free** pausa el proyecto tras una semana sin actividad, y no incluye copias de seguridad diarias descargables ni SLA. Los trabajos de `pg_cron` corren dentro de la base, pero **no se ha comprobado** si cuentan como actividad para evitar la pausa: para un cliente real, usa el plan Pro.
+- **Supabase Free** pausa el proyecto tras una semana sin actividad (el workflow `.github/workflows/keepalive.yml` lo evita con una consulta cada 3 días, con los secretos `SUPABASE_URL` y `SUPABASE_ANON_KEY` del repositorio; si algún día falla, el proyecto se pausó: «Restore project» en el panel; y GitHub desactiva los workflows programados tras ~60 días sin actividad en el repositorio), y no incluye copias de seguridad diarias descargables ni SLA. Los trabajos de `pg_cron` corren dentro de la base, pero **no se ha comprobado** si cuentan como actividad para evitar la pausa: para un cliente real, usa el plan Pro.
 - **WhatsApp:** el número de prueba de Meta solo envía a destinatarios verificados y con plantillas aprobadas; producción exige la verificación del negocio (Fase 19).
 - **Correo de Auth:** en el entorno de pruebas está `mailer_autoconfirm=true`. Para producción real hay que configurar un SMTP propio y exigir la confirmación.
 - La región de la función (iad1, EE. UU. este) está junto a la base (us-east-2): cambiar una sin la otra añade latencia a cada consulta.
